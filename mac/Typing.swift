@@ -42,6 +42,19 @@ struct Target {
 }
 
 final class Typing {
+    private let focus: () -> Target?
+    private let replace: (Target, String) -> Bool
+
+    init(focus: @escaping () -> Target? = Target.focused,
+         replace: @escaping (Target, String) -> Bool = { target, content in
+             // Native text replacement only. No clipboard, Return, paste or Send.
+             AXUIElementSetAttributeValue(target.field, kAXSelectedTextAttribute as CFString,
+                                          content as CFString) == .success
+         }) {
+        self.focus = focus
+        self.replace = replace
+    }
+
     var pending:[Int:Target]=[:]
     var last:Target?
     var previousList=false
@@ -50,23 +63,24 @@ final class Typing {
         last=nil
         previousList=false
     }
+    @discardableResult
     func begin(_ id:Int) -> String {
         if pending.count>=12 {pending.removeAll()}
-        guard let target=Target.focused() else {return "Click in an editable text field."}
+        guard let target=focus() else {return "Click in an editable text field."}
         pending[id]=target
         return "Reading for " + target.app
     }
+    @discardableResult
     func insert(_ id:Int,_ text:String,list:Bool) -> String {
         guard let anchor=pending.removeValue(forKey:id),
-              let target=Target.focused(),anchor.sameField(target),anchor.position==target.position
+              let target=focus(),anchor.sameField(target),anchor.position==target.position
         else {return "Skipped · keep the same cursor until the phrase finishes."}
         let trimmed=text.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !trimmed.isEmpty,trimmed.utf16.count<=1200 else {return "No text inserted."}
         let continued=last.map{$0.sameField(target) && $0.position==target.position} ?? false
         let prefix=continued ? ((list || previousList) ? "\n" : " ") : ""
         let content=prefix+trimmed
-        // Native text replacement only. No clipboard, Return, paste or Send.
-        guard AXUIElementSetAttributeValue(target.field,kAXSelectedTextAttribute as CFString,content as CFString) == .success
+        guard replace(target, content)
         else {return "Cannot insert here. Use Copy in Lipcontext."}
         let next=Target(pid:target.pid,field:target.field,position:target.position+content.utf16.count,app:target.app)
         for (key,item) in pending where item.sameField(target) && item.position==target.position {pending[key]=next}

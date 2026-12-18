@@ -19,7 +19,9 @@ npm test
 ./Start.command
 ```
 
-Setup downloads about 440 MB of model files on the first run. The check builds the local app and tests its face tracker, decoder and context worker on synthetic inputs without camera or Accessibility permission. It does not test typing in another app. Launch the built app again with `open .build/Lipcontext.app` from the repo. The app bundle includes the models locally. Keep it out of Git.
+Setup downloads about 440 MB of model files on the first run. The check builds the local app and tests its face tracker, decoder and context worker on synthetic inputs. It passes a finished caption through Type at cursor into a temporary, in-memory text view and checks spacing, lists, duplicate results, cursor movement and cancellation. This needs no Camera or Accessibility permission. Use the blank note test below to verify actual insertion in another app.
+
+Launch the built app again with `open .build/Lipcontext.app` from the repo. The app bundle includes the models locally. Keep it out of Git.
 
 1. Allow **Camera** for Lipcontext. Face the built-in camera in good lighting. Wait for **Ready** and check that both green contours follow your lips.
 2. Mouth a short phrase naturally. Try “I would love to hear from you.” Pause with your mouth still for about a second between phrases.

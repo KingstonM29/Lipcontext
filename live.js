@@ -99,13 +99,17 @@ reader.onmessage = ({ data }) => {
     return;
   }
   if (window.lipcontextCheck) {
+    const key = typing.begin();
     transcript.render(
       {
         text: "in the dark cave a pat flew past me",
         slots: [{ index: 5, options: [{ word: "bat", gap: 0.4 }] }],
       },
       true,
-      (text) => post(text.includes("bat") ? "checked" : "error", { text }),
+      (text, list) => {
+        typing.finish(key, text, list);
+        post(text.includes("bat") ? "checked" : "error", { text });
+      },
     );
     return;
   }

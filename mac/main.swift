@@ -9,8 +9,9 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
     var origin:URL!
     let status=NSTextField(labelWithString:"Captions only · no typing")
     let button=NSButton(title:"Type at cursor",target:nil,action:nil)
-    let typing=Typing()
     let checking=CommandLine.arguments.contains("--check")
+    private lazy var typingCheck = TypingCheck()
+    private lazy var typing = checking ? typingCheck.typing : Typing()
     var enabled=false
     var full=NSRect.zero
     func applicationDidFinishLaunching(_ notification:Notification){
@@ -124,19 +125,24 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
     func userContentController(_ controller: WKUserContentController,didReceive message:WKScriptMessage){
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url==origin,
               let data=message.body as? [String:Any],let kind=data["kind"] as? String else {return}
-        if checking {
-            if kind=="checked" || kind=="error" {
-                print(kind, data["text"] as? String ?? "")
-                exit(kind=="checked" ? 0 : 1)
+        if checking && (kind == "checked" || kind == "error") {
+            let text = data["text"] as? String ?? ""
+            print(kind, text)
+            guard kind == "checked" else { exit(1) }
+            guard typingCheck.verify(text) else {
+                print("Type at cursor check failed in the temporary note.")
+                exit(1)
             }
-            return
+            print("Type at cursor passed in a temporary note (simulated focus).")
+            exit(0)
         }
+        if checking && kind != "begin" && kind != "finish" { return }
         switch kind {
         case "ready": button.isEnabled=true
         case "stop": pause(); button.isEnabled=false
         case "reset": typing.clear()
         default:
-            guard enabled,let id=data["id"] as? Int else {return}
+            guard enabled || checking,let id=data["id"] as? Int else {return}
             if kind=="begin" {status.stringValue=typing.begin(id)}
             if kind=="finish",let text=data["text"] as? String{
                 status.stringValue=typing.insert(id,text,list:data["list"] as? Bool ?? false)

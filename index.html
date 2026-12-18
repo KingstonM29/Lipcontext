@@ -3,69 +3,58 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Lipcontext · Silent word lab</title>
-    <link rel="stylesheet" href="/style.css" />
+    <title>Lipcontext · Live captions</title>
+    <link rel="stylesheet" href="/live.css" />
   </head>
   <body>
     <main>
       <header>
-        <strong>◖◗ Lipcontext</strong><small>01 / SILENT WORD LAB</small>
-      </header>
-      <h1>What did you mouth?</h1>
-      <p>Teach your camera a few words. Let the sentence break a tie.</p>
-      <section>
-        <article>
-          <h2>01 &nbsp; Motion</h2>
-          <div class="preview">
-            <video muted autoplay playsinline></video
-            ><span id="hint">Camera off</span>
-          </div>
-          <div>
-            <button id="camera">Start camera</button
-            ><small> No microphone</small>
-          </div>
-          <p>
-            Face the camera. Mouth one word during the two-second recording.
-            Repeat for each word.
-          </p>
-          <div class="line">
-            <input
-              aria-label="Training word"
-              id="word"
-              value="bat"
-              maxlength="20"
-            /><button id="teach" disabled>Record example</button>
-          </div>
-          <p id="list">No examples yet</p>
-          <button id="clear">Clear examples</button>
-        </article>
-        <article>
-          <h2>02 &nbsp; Context</h2>
-          <label for="sentence">Use one _ for the missing word.</label>
-          <textarea id="sentence" maxlength="220">
-In the dark cave, a _ flew past me.</textarea
+        <strong
+          ><svg
+            viewBox="0 0 36 28"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
           >
-          <div>
-            <button id="guess" disabled>Read my lips</button>
-            <button id="demo">Try a text demo</button>
-          </div>
-          <p>
-            The demo gives <b>bat</b>, <b>pat</b> and <b>mat</b> equal motion
-            scores. Edit the sentence and try again.
-          </p>
-          <hr />
-          <div aria-live="polite">
-            <small id="status">Ready for a demo</small>
-            <h3 id="result"></h3>
-          </div>
-          <div id="choices"></div>
-        </article>
+            <path d="M2 12v4m6-9v14M14 3v22m6-18v14m6-12v10m6-7v4" /></svg
+          >Lipcontext</strong
+        >
+        <a href="/lab.html">Word lab ↗</a>
+      </header>
+      <section>
+        <div class="stage">
+          <video muted playsinline autoplay></video>
+          <canvas aria-hidden="true"></canvas>
+          <div id="state">Starting…</div>
+          <div id="guide">Look toward the camera</div>
+        </div>
+        <div class="controls">
+          <button id="toggle">Stop camera</button>
+          <label
+            ><input type="checkbox" id="lines" checked /> Lip contours</label
+          >
+        </div>
       </section>
+      <article>
+        <div class="row">
+          <h1>Live transcript</h1>
+          <div>
+            <button id="copy">Copy</button> <button id="clear">Clear</button>
+          </div>
+        </div>
+        <div id="paper" aria-live="polite">
+          <span id="final"></span><span id="draft"></span>
+        </div>
+        <div class="row">
+          <small id="message">Starting local English model…</small
+          ><small id="speed"></small>
+        </div>
+      </article>
       <footer>
-        Experimental · Examples stay in memory until you clear them or reload.
-        Predictions can be wrong.
+        Video only · Processed on this device · Experimental English captions
       </footer>
     </main>
-    <script type="module" src="/app.js"></script>
+    <script type="module" src="/live.js"></script>
   </body>
 </html>

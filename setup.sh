@@ -17,3 +17,13 @@ for file in config.json tokenizer.json tokenizer_config.json onnx/model_quantize
   fetch "https://huggingface.co/Xenova/bert-base-uncased/resolve/ab680a327acc2d9c3bd279ffb1cd43454181f743/$file" "$dir/$file"
 done
 echo "f2c1ce78f723dfa260bf743c56596ddd5097e45081cdffa24820aab900855ed0  $dir/onnx/model_quantized.onnx" | shasum -a 256 -c -
+
+echo "Checking Auto-AVSR sentence model (non-commercial research only)"
+speech=public/models/speech
+mkdir -p "$speech"
+base=https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx/resolve/9359b251b8d9b8e2d63bada99013bb92eee3b087
+fetch "$base/tokens.json" "$speech/tokens.json"
+echo "97f0f20cfebadaf51f7cdb9e7a26835fa0fbd6a956701434e899a4f9934d979c  $speech/tokens.json" | shasum -a 256 -c -
+echo "First run downloads about 203 MB for sentence recognition."
+fetch "$base/lipread_ctc.int8.onnx" "$speech/lipread_ctc.int8.onnx"
+echo "da02d72ee472eb3d7d50f7dd309bfe81973acb4cac8bb770dd86aa97872f195b  $speech/lipread_ctc.int8.onnx" | shasum -a 256 -c -

@@ -1,42 +1,48 @@
 # Lipcontext
 
-A browser experiment in silent word recognition. Teach it a few words with your webcam, then type a sentence with a blank and mouth the missing word. It compares motion and uses English sentence context to rank the candidates.
+Live, video-only English captions in a local browser window. Mouth a sentence in front of your webcam. You don't need to train words, select a vocabulary, or type a prompt.
 
-**Scope:** One isolated word per recording, chosen from your examples. It cannot transcribe continuous speech or identify words outside that set. It does not look at your surroundings or screen.
+**Experimental, non-commercial research prototype.** The green lines show detected lip positions. Tracking can work even when recognition is wrong. Check the transcript before relying on it. The model was trained on videos of people speaking, and silently mouthing words can look different.
 
-## Run locally on macOS
+## Start on a Mac
 
-Use Node.js 22.12+ or 24, npm, Git and a recent Chrome browser.
+Install Node.js 22.12+ or 24 with npm, Git and a recent Chrome browser. In Terminal run
 
 ```sh
 git clone https://github.com/KingstonM29/Lipcontext.git
 cd Lipcontext
+./Start.command
+```
+
+The launcher installs dependencies if needed, downloads about 330 MB of models on the first run, builds locally and opens a Chrome app window. If Chrome isn't in /Applications, the default browser opens instead. Keep Terminal running. To quit, close the app and press Control-C in Terminal. Double-click Start.command to reopen.
+
+1. Allow camera access in Chrome and macOS when prompted. No microphone is requested.
+2. Face the camera in good lighting. Wait for **Ready** and check that both green contours follow your lips.
+3. Mouth a short phrase naturally. Try “I would love to hear from you.” Pause with your mouth still for about a second between phrases.
+4. Green text is a draft. White lines are completed guesses. **Copy** includes any visible draft. **Clear** also discards pending results. **Stop camera** releases the camera and finishes the current phrase. Hiding the page stops capture too.
+
+If you denied access, enable camera access for the site and browser, then press **Start camera**. To run the original single-word experiment, open **Word lab**. Its text demo compares bat, pat and mat using the surrounding sentence.
+
+## How live captions work
+
+- [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) locates the eyes and lips. The overlay is drawn separately from the camera image. The input is an aligned, grayscale 88×88 mouth crop resampled to 25 frames per second.
+- Relative changes in mouth opening and width start a segment. After a short pre-roll, the app requests drafts about every 1.3 seconds while motion continues. Pauses close a phrase. Long stretches split after at most about seven seconds, which can cut words in half.
+- A browser worker runs [Auto-AVSR](https://github.com/mpc001/auto_avsr) through ONNX Runtime Web and decodes subword predictions with greedy CTC. Pending drafts are replaced with newer ones if decoding lags. Timing depends on your device. Facial motion can trigger false captions, and words with similar lip shapes are ambiguous.
+- The separate Word lab uses dynamic time warping on your examples and BERT to break close ties in a typed sentence. BERT does not rewrite live captions.
+
+## Privacy and model terms
+
+Setup fetches assets from Google, Hugging Face and npm. The app runs inference locally, without uploading camera frames or transcripts. Video crops and examples stay in memory. Copying text puts it on your system clipboard.
+
+The [quantized Auto-AVSR checkpoint and vocabulary](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx) by eschmechel are derived from the LRS3 visual model by Ma et al. The model publisher specifies **research and non-commercial use only**. See the linked model card before use. [BERT](https://huggingface.co/Xenova/bert-base-uncased) is used for the optional Word lab. Model weights are downloaded separately and excluded from Git.
+
+## Development
+
+```sh
 npm ci --ignore-scripts
 npm run models
+npm test
 npm start
 ```
 
-On a Mac with Node installed, you can also run `./Start.command` from the project directory to set up and open the app.
-
-Open the local URL printed by Vite. Setup downloads model files from Google and Hugging Face (about 125 MB). Keep the terminal running while using the app. Press Control-C to stop the server.
-
-## Try it
-
-1. **Without a camera**, click **Try a text demo**. Change the sentence and try again. The demo holds visual evidence equal for three words to isolate the language model.
-   - In the dark cave, a _ flew past me.
-   - I gave my dog a _ on the head.
-   - Please wipe your feet on the _.
-2. **With a camera**, click **Start camera** and allow video. Face the camera in good light. Type `bat`, click **Record example**, and mouth it once during “Mouth now”. Repeat two or three times. Change the label to `pat`, then `mat`, recording each the same way.
-3. Enter a sentence with one underscore. Click **Read my lips** and mouth the missing word. Compare the closest motion match with the final suggestion. Click any alternative to correct the displayed sentence.
-
-## How it works
-
-[MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) tracks the face. The app normalizes seven distances around the lips and jaw by eye separation. Dynamic time warping compares two-second sequences with recorded examples. [BERT via Transformers.js](https://huggingface.co/Xenova/bert-base-uncased) scores the missing word. The language penalty is capped at 0.015 motion-distance units, an experimental heuristic. See engine.js.
-
-Use common English words consisting of a single BERT token. Unsupported words or language model errors trigger motion-only results for camera trials. Similar lip shapes can be indistinguishable. The model may favor a plausible but incorrect word and always picks from the list after a valid capture. No accuracy benchmark yet.
-
-## Privacy and development
-
-No microphone request. Processing runs in your browser with locally served models. The app keeps examples in page memory and does not upload or save recordings. **Stop camera** ends the video stream. **Clear examples** deletes training examples. Reloading also resets training.
-
-Run `npm test` for scoring tests and `npm run build` after model setup for a static build. Serve dist at the site root on localhost or HTTPS. Model weights are excluded from Git and remain subject to their respective terms.
+Open the local URL printed by Vite. Run `npm run build` to build both pages. On Mac, `./Start.command --check` verifies the local server without opening a camera window. Serve the build at the site root on localhost or HTTPS. The Vite config enables cross-origin isolation for multi-threaded inference.

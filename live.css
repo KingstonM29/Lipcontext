@@ -175,3 +175,33 @@ mark {
     flex-wrap: wrap;
   }
 }
+
+/* The floating Mac panel stays visible as focus moves to another app. */
+body.dictating main {
+  padding: 4px 0;
+}
+.dictating header,
+.dictating footer,
+.dictating .row,
+.dictating .controls label {
+  display: none;
+}
+.dictating .stage {
+  height: 155px;
+}
+.dictating .controls {
+  margin: 5px 0;
+}
+.dictating #toggle {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.dictating article {
+  padding: 6px 12px;
+}
+.dictating #paper {
+  margin: 0;
+  font-size: 16px;
+  min-height: 48px;
+  max-height: 72px;
+}

@@ -6,3 +6,5 @@ dist/
 .env*
 *.mp4
 *.webm
+
+.build/

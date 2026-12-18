@@ -1,0 +1,151 @@
+import Cocoa
+import WebKit
+import ApplicationServices
+
+final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
+    var window:NSWindow!
+    var web:WKWebView!
+    var server:LocalAssets!
+    var origin:URL!
+    let status=NSTextField(labelWithString:"Captions only · no typing")
+    let button=NSButton(title:"Type at cursor",target:nil,action:nil)
+    let typing=Typing()
+    let checking=CommandLine.arguments.contains("--check")
+    var enabled=false
+    var full=NSRect.zero
+    func applicationDidFinishLaunching(_ notification:Notification){
+        let menu=NSMenu()
+        let item=NSMenuItem()
+        menu.addItem(item)
+        let actions=NSMenu()
+        actions.addItem(withTitle:"Quit Lipcontext",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        item.submenu=actions
+        NSApp.mainMenu=menu
+        let config=WKWebViewConfiguration()
+        config.mediaTypesRequiringUserActionForPlayback=[]
+        config.userContentController.add(self,name:"lipcontext")
+        if checking {
+            config.userContentController.addUserScript(WKUserScript(source:"window.lipcontextCheck=true",injectionTime:.atDocumentStart,forMainFrameOnly:true))
+            DispatchQueue.main.asyncAfter(deadline:.now()+100){print("Self-test timed out");exit(1)}
+        }
+        web=WKWebView(frame:.zero,configuration:config)
+        web.uiDelegate=self
+        web.navigationDelegate=self
+        web.underPageBackgroundColor = .black
+        let screen=NSScreen.main?.visibleFrame ?? NSRect(x:0,y:0,width:900,height:800)
+        window=NSWindow(contentRect:NSRect(x:0,y:0,width:760,height:min(850,screen.height-55)),
+                        styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
+        window.title="Lipcontext"
+        window.center()
+        window.isReleasedWhenClosed=false
+        window.appearance=NSAppearance(named:.darkAqua)
+        let content=window.contentView!
+        status.font = .systemFont(ofSize:12)
+        status.maximumNumberOfLines=2
+        status.lineBreakMode = .byWordWrapping
+        button.target=self
+        button.action = #selector(toggle)
+        button.isEnabled=false
+        for view in [web!,status,button] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints=false
+            content.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            button.leadingAnchor.constraint(equalTo:content.leadingAnchor,constant:10),
+            button.topAnchor.constraint(equalTo:content.topAnchor,constant:12),
+            status.centerYAnchor.constraint(equalTo:button.centerYAnchor),
+            status.leadingAnchor.constraint(equalTo:button.trailingAnchor,constant:10),
+            status.trailingAnchor.constraint(equalTo:content.trailingAnchor,constant:-8),
+            web.topAnchor.constraint(equalTo:content.topAnchor,constant:48),
+            web.leadingAnchor.constraint(equalTo:content.leadingAnchor),
+            web.trailingAnchor.constraint(equalTo:content.trailingAnchor),
+            web.bottomAnchor.constraint(equalTo:content.bottomAnchor)])
+        status.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
+        window.minSize=NSSize(width:390,height:320)
+        window.makeKeyAndOrderFront(nil)
+        if !checking {NSApp.activate(ignoringOtherApps:true)}
+        do {
+            server=try LocalAssets(root:Bundle.main.resourceURL!.appendingPathComponent("web"))
+            server.start { url in
+                guard let url else {self.status.stringValue="Could not start local server.";return}
+                self.origin=url
+                self.web.load(URLRequest(url:url))
+            }
+        } catch {status.stringValue=error.localizedDescription}
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
+    func applicationDidHide(_ notification:Notification){pause()}
+    @objc func toggle(){
+        if enabled { pause();return }
+        guard AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String:true] as CFDictionary) else {
+            status.stringValue="Enable Lipcontext in Privacy & Security → Accessibility, then try again."
+            return
+        }
+        enabled=true
+        full=window.frame
+        window.level = .floating
+        window.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
+        let screen=window.screen!.visibleFrame
+        window.setFrame(NSRect(x:screen.maxX-424,y:screen.maxY-408,width:410,height:394),display:true)
+        window.title="Lipcontext · Typing on"
+        button.title="Stop typing"
+        status.stringValue="Click in Notes or Messages, then mouth a phrase."
+        web.evaluateJavaScript("document.body.classList.add('dictating')")
+    }
+    func pause(){
+        typing.clear()
+        guard enabled else {return}
+        enabled=false
+        button.title="Type at cursor"
+        status.stringValue="Captions only · no typing"
+        window.title="Lipcontext"
+        window.level = .normal
+        window.collectionBehavior=[]
+        window.setFrame(full,display:true)
+        web.evaluateJavaScript("document.body.classList.remove('dictating')")
+    }
+    func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
+        guard let url=action.request.url, url.scheme=="http",url.host=="127.0.0.1",url.port==origin?.port,
+              ["/","/lab.html"].contains(url.path),action.targetFrame?.isMainFrame==true
+        else {decisionHandler(.cancel);return}
+        pause()
+        button.isEnabled=false
+        decisionHandler(.allow)
+    }
+    func webView(_ webView: WKWebView,requestMediaCapturePermissionFor source: WKSecurityOrigin,initiatedByFrame frame: WKFrameInfo,type: WKMediaCaptureType,decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        let local=source.host=="127.0.0.1" && source.port==origin?.port && frame.isMainFrame
+        decisionHandler(local && !checking && type == .camera ? .grant : .deny)
+    }
+    func webViewWebContentProcessDidTerminate(_ webView:WKWebView){
+        pause()
+        button.isEnabled=false
+        status.stringValue="Web content stopped. Reopen Lipcontext."
+    }
+    func userContentController(_ controller: WKUserContentController,didReceive message:WKScriptMessage){
+        guard message.frameInfo.isMainFrame, message.frameInfo.request.url==origin,
+              let data=message.body as? [String:Any],let kind=data["kind"] as? String else {return}
+        if checking {
+            if kind=="checked" || kind=="error" {
+                print(kind, data["text"] as? String ?? "")
+                exit(kind=="checked" ? 0 : 1)
+            }
+            return
+        }
+        switch kind {
+        case "ready": button.isEnabled=true
+        case "stop": pause(); button.isEnabled=false
+        case "reset": typing.clear()
+        default:
+            guard enabled,let id=data["id"] as? Int else {return}
+            if kind=="begin" {status.stringValue=typing.begin(id)}
+            if kind=="finish",let text=data["text"] as? String{
+                status.stringValue=typing.insert(id,text,list:data["list"] as? Bool ?? false)
+            }
+        }
+    }
+}
+let app=NSApplication.shared
+let controller=Controller()
+app.delegate=controller
+app.setActivationPolicy(controller.checking ? .accessory : .regular)
+app.run()

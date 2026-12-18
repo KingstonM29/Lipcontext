@@ -1,8 +1,11 @@
+import { dictation, post } from "./dictation.js";
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 import { captions } from "./captions.js";
 import { makeCropper, draw } from "./mouth.js";
 import { Segmenter, resample } from "./speech.js";
 
+const typing = dictation(post);
+let phrase;
 const $ = (id) => document.getElementById(id);
 const transcript = captions(
   $("context"),
@@ -38,7 +41,10 @@ function send() {
   );
 }
 function submit(job) {
-  if (!job?.frames) return;
+  if (!job?.frames) {
+    if (job?.final && phrase) typing.finish(phrase, "", false);
+    return;
+  }
   // Never hold a stale draft behind a newer draft or final transcript.
   queue = queue.filter((item) => item.final);
   if (queue.length >= 3) {
@@ -46,13 +52,20 @@ function submit(job) {
     say("Decoder fell behind. Camera stopped. Try shorter phrases.");
     return;
   }
-  queue.push({ pixels: resample(job.frames), version, final: job.final });
+  queue.push({
+    pixels: resample(job.frames),
+    version,
+    final: job.final,
+    phrase,
+  });
   send();
 }
 function flush() {
-  submit({ frames: segment.finish(), final: true });
+  if (segment.active) submit({ frames: segment.finish(), final: true });
+  else segment.finish();
 }
 function fail(message) {
+  if (window.lipcontextCheck) post("error", { text: message });
   failed = true;
   stop(false);
   queue = [];
@@ -70,7 +83,30 @@ reader.onmessage = ({ data }) => {
   }
   if (data.ready) {
     ready = true;
+    if (window.lipcontextCheck) {
+      checkTracker()
+        .then(() =>
+          reader.postMessage({
+            pixels: new Uint8Array(25 * 88 * 88),
+            context: true,
+          }),
+        )
+        .catch((e) => post("error", { text: String(e) }));
+      return;
+    }
+    if (active && tracker) post("ready");
     if (active) say("Mouth a short sentence. Pause between phrases.");
+    return;
+  }
+  if (window.lipcontextCheck) {
+    transcript.render(
+      {
+        text: "in the dark cave a pat flew past me",
+        slots: [{ index: 5, options: [{ word: "bat", gap: 0.4 }] }],
+      },
+      true,
+      (text) => post(text.includes("bat") ? "checked" : "error", { text }),
+    );
     return;
   }
   const job = current;
@@ -78,7 +114,11 @@ reader.onmessage = ({ data }) => {
   if (job.version === version) {
     const text = data.text;
     $("speed").textContent = (data.ms / 1000).toFixed(1) + " s decode";
-    transcript.render(data, job.final);
+    transcript.render(
+      data,
+      job.final,
+      job.final ? (text, list) => typing.finish(job.phrase, text, list) : null,
+    );
     if (job.final) {
       if (!text && active) say("No words detected. Try facing the light.");
       else if (active)
@@ -92,6 +132,8 @@ reader.postMessage({ init: true });
 
 function stop(finish = true) {
   active = false;
+  post("stop");
+  typing.clear();
   session++;
   video.srcObject?.getTracks().forEach((track) => track.stop());
   video.srcObject = null;
@@ -122,7 +164,10 @@ function tick(id) {
       else {
         lastSeen = time;
         if (ready) {
-          submit(segment.push(frame));
+          const wasActive = segment.active;
+          const job = segment.push(frame);
+          if (!wasActive && segment.active) phrase = typing.begin();
+          submit(job);
           if (active)
             state(
               segment.active ? "Reading lips" : current ? "Decoding…" : "Ready",
@@ -136,6 +181,25 @@ function tick(id) {
       say("Tracking stopped. Restart the camera in a recent Chrome browser.");
     }
   });
+}
+async function createTracker() {
+  return FaceLandmarker.createFromOptions(
+    await FilesetResolver.forVisionTasks("/wasm"),
+    {
+      baseOptions: { modelAssetPath: "/models/face.task" },
+      runningMode: "VIDEO",
+      numFaces: 1,
+    },
+  );
+}
+async function checkTracker() {
+  if (!video.requestVideoFrameCallback)
+    throw Error("Camera frame callbacks unavailable");
+  const check = await createTracker();
+  const canvas = document.createElement("canvas");
+  canvas.getContext("2d").fillRect(0, 0, 300, 150);
+  check.detectForVideo(canvas, performance.now());
+  check.close();
 }
 async function start() {
   const id = ++session;
@@ -161,14 +225,7 @@ async function start() {
     await video.play();
     if (id !== session) return;
     state("Loading tracker…");
-    tracker ??= await FaceLandmarker.createFromOptions(
-      await FilesetResolver.forVisionTasks("/wasm"),
-      {
-        baseOptions: { modelAssetPath: "/models/face.task" },
-        runningMode: "VIDEO",
-        numFaces: 1,
-      },
-    );
+    tracker ??= await createTracker();
     if (id !== session) return;
     ctx.canvas.width = video.videoWidth;
     ctx.canvas.height = video.videoHeight;
@@ -179,6 +236,7 @@ async function start() {
         ? "Mouth a short sentence. Pause between phrases."
         : "Starting local English model…",
     );
+    if (ready) post("ready");
     tick(id);
   } catch (e) {
     if (id !== session) return;
@@ -197,6 +255,7 @@ $("clear").onclick = () => {
   queue = [];
   segment.finish();
   transcript.clear();
+  typing.clear();
   $("speed").textContent = "";
 };
 $("copy").onclick = async () => {
@@ -212,4 +271,4 @@ window.addEventListener("pagehide", () => stop(false));
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && active) stop();
 });
-start();
+if (!window.lipcontextCheck) start();

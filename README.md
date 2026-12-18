@@ -6,22 +6,37 @@ Live, video-only English captions in a local browser window. Mouth a sentence in
 
 ## Start on a Mac
 
-Install Node.js 22.12+ or 24 with npm, Git and a recent Chrome browser. In Terminal run
+Use macOS 14 or newer, Apple Command Line Tools (Git and Swift), and Node.js 22.12+ or 24 with npm. Run these commands once on a new Mac.
 
 ```sh
+mkdir -p ~/Developer
+cd ~/Developer
 git clone https://github.com/KingstonM29/Lipcontext.git
 cd Lipcontext
+npm ci --ignore-scripts
+npm test
+./Start.command --check
 ./Start.command
 ```
 
-The launcher installs dependencies if needed, downloads about 440 MB of models on the first run, builds locally and opens a Chrome app window. If Chrome isn't in /Applications, the default browser opens instead. Keep Terminal running. To quit, close the app and press Control-C in Terminal. Double-click Start.command to reopen.
+Setup downloads about 440 MB of model files on the first run. The check builds the local app and tests its face tracker, decoder and context worker on synthetic inputs without camera or Accessibility permission. It does not test typing in another app. Launch the built app again with `open .build/Lipcontext.app` from the repo. The app bundle includes the models locally. Keep it out of Git.
 
-1. Allow camera access in Chrome and macOS when prompted. No microphone is requested.
-2. Face the camera in good lighting. Wait for **Ready** and check that both green contours follow your lips.
-3. Mouth a short phrase naturally. Try “I would love to hear from you.” Pause with your mouth still for about a second between phrases.
-4. Green text is a draft. White lines are completed guesses. **Copy** includes any visible draft. **Clear** also discards pending results. **Stop camera** releases the camera and finishes the current phrase. Hiding the page stops capture too.
+1. Allow **Camera** for Lipcontext. Face the built-in camera in good lighting. Wait for **Ready** and check that both green contours follow your lips.
+2. Mouth a short phrase naturally. Try “I would love to hear from you.” Pause with your mouth still for about a second between phrases.
+3. Green text is a draft. White lines are completed guesses. **Copy** includes any visible draft. **Clear** also discards pending results. **Stop camera** releases the camera and stops system typing.
+4. For the original single-word experiment, open **Word lab**. Its text demo compares bat, pat and mat using the surrounding sentence.
 
-If you denied access, enable camera access for the site and browser, then press **Start camera**. To run the original single-word experiment, open **Word lab**. Its text demo compares bat, pat and mat using the surrounding sentence.
+### Type in another Mac app
+
+Typing starts off. Click **Type at cursor** and enable **Lipcontext** in **System Settings → Privacy & Security → Accessibility**. This is a broad macOS permission. Only enable it for a build you trust. If macOS asks you to reopen the app, do so, then click **Type at cursor** again.
+
+Keep the small floating window visible. Click an empty text area in a new Notes note and mouth one sentence. Leave the insertion point there through the pause and context check. The app inserts finished text, including bullet line breaks, using the macOS Accessibility selected-text API. It never presses Return, sends messages, or uses the clipboard for dictation. Test in a blank note before using a Messages draft. Review predictions before sending.
+
+Click **Stop typing** to return to captions only. Typing skips standard secure controls, nonempty selections and changed fields or insertion positions. Some apps and custom editors do not expose writable selected text. Use Copy for those. Rebuilding the locally signed app can require reauthorizing Accessibility. The Chrome fallback, `./Start.command --browser`, only supports captions.
+
+### Keep two computers in sync
+
+Use one clone on each computer. Before editing, check `git status` and run `git pull --ff-only` on a clean main branch. Test, commit and push intentional source changes. On the other computer, pull them and run `./Start.command` to rebuild. Close the old app first. Model downloads, app bundles, recordings and macOS permissions do not sync through Git.
 
 ## Context and notes
 
@@ -65,4 +80,4 @@ npm test
 npm start
 ```
 
-Open the local URL printed by Vite. Run `npm run build` to build both pages. On Mac, `./Start.command --check` verifies the local server without opening a camera window. Serve the build at the site root on localhost or HTTPS. The Vite config enables cross-origin isolation for multi-threaded inference.
+Open the local URL printed by Vite. Run `npm run build` to build both pages. On Mac, `./Start.command --check` runs the packaged WebKit app with simulated input. Serve the build at the site root on localhost or HTTPS. The Vite config enables cross-origin isolation for multi-threaded inference.

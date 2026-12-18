@@ -47,6 +47,17 @@ export function captions(toggle, status, final, draft, paper) {
     });
     if (line.final) line.node.append("\n");
   }
+  function complete(line) {
+    if (!line?.done) return;
+    line.done(line.node.textContent.trim(), !!line.note);
+    line.done = null;
+  }
+  function settle() {
+    if (current?.valid) complete(current.line);
+    for (const job of queue) complete(job.line);
+    queue = [];
+    if (current) current.valid = false;
+  }
   function update() {
     if (failed)
       status.textContent = "Context unavailable. Showing original captions.";
@@ -76,7 +87,7 @@ export function captions(toggle, status, final, draft, paper) {
     failed = true;
     ready = false;
     worker.terminate();
-    queue = [];
+    settle();
     current = null;
     toggle.checked = false;
     toggle.disabled = true;
@@ -97,6 +108,7 @@ export function captions(toggle, status, final, draft, paper) {
         line.tags = data.tags;
         basic = !data.punctuationAvailable;
         display(line);
+        complete(line);
       }
       current = null;
     }
@@ -110,13 +122,12 @@ export function captions(toggle, status, final, draft, paper) {
   }
   toggle.onchange = () => {
     if (!toggle.checked) {
-      queue = [];
-      if (current) current.valid = false;
+      settle();
     }
     redraw();
   };
   return {
-    render(data, isFinal) {
+    render(data, isFinal, done) {
       if (current && !current.line.final) current.valid = false;
       queue = queue.filter((job) => job.line.final);
       preview = null;
@@ -125,6 +136,7 @@ export function captions(toggle, status, final, draft, paper) {
         const node = document.createElement("span");
         const line = {
           node,
+          done,
           final: isFinal,
           text: data.text,
           revised: data.text,
@@ -147,10 +159,10 @@ export function captions(toggle, status, final, draft, paper) {
         display(line);
         if (toggle.checked && !line.note) {
           // Drop old pending work on slow devices, retaining visual captions.
-          if (queue.length >= 3) queue.shift();
+          if (queue.length >= 3) complete(queue.shift().line);
           queue.push({ line, valid: true });
-        }
-      }
+        } else complete(line);
+      } else if (done) done("", false);
       paper.scrollTop = paper.scrollHeight;
       pump();
     },

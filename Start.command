@@ -11,4 +11,11 @@ if [ ! -x node_modules/.bin/vite ]; then
 fi
 npm run models
 npm run build
+if [ "$(uname -s)" = Darwin ] && [ "${1:-}" != "--browser" ]; then
+  bash mac/build.sh
+  if [ "${1:-}" = "--check" ]; then
+    exec .build/Lipcontext.app/Contents/MacOS/Lipcontext --check
+  fi
+  exec open .build/Lipcontext.app
+fi
 exec node launch.js "$@"

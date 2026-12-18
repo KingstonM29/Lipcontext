@@ -40,8 +40,22 @@
         <div class="row">
           <h1>Live transcript</h1>
           <div>
+            <button
+              id="bullets"
+              aria-pressed="false"
+              title="Start or end a list"
+            >
+              • Bullets
+            </button>
             <button id="copy">Copy</button> <button id="clear">Clear</button>
           </div>
+        </div>
+        <div class="row context-bar">
+          <label
+            ><input type="checkbox" id="context" checked /> Context
+            correction</label
+          >
+          <small id="contextState">Loading local context model…</small>
         </div>
         <!-- prettier-ignore -->
         <div id="paper" aria-live="polite"><span id="final"></span><span id="draft"></span></div>

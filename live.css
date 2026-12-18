@@ -149,3 +149,29 @@ footer {
   margin: 14px 0;
   font-size: 12px;
 }
+.context-bar {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.context-bar label {
+  color: #e0ece6;
+}
+.context-bar input {
+  margin-left: 0;
+}
+mark {
+  background: transparent;
+  color: inherit;
+  text-decoration: underline dotted var(--lime);
+  text-underline-offset: 0.18em;
+  cursor: help;
+}
+#bullets[aria-pressed="true"] {
+  background: var(--lime);
+  color: #082513;
+}
+@media (max-width: 470px) {
+  article > .row:first-child {
+    flex-wrap: wrap;
+  }
+}

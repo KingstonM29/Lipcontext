@@ -27,3 +27,7 @@ echo "97f0f20cfebadaf51f7cdb9e7a26835fa0fbd6a956701434e899a4f9934d979c  $speech/
 echo "First run downloads about 203 MB for sentence recognition."
 fetch "$base/lipread_ctc.int8.onnx" "$speech/lipread_ctc.int8.onnx"
 echo "da02d72ee472eb3d7d50f7dd309bfe81973acb4cac8bb770dd86aa97872f195b  $speech/lipread_ctc.int8.onnx" | shasum -a 256 -c -
+
+echo "Checking English punctuation model (111 MB on first run)"
+fetch https://huggingface.co/olegphenomenon/bert-restore-punctuation-onnx/resolve/29913fbe6fbdfa876c45be28190543bb9c223d3e/model_quantized.onnx public/models/punct.onnx
+echo "b80dc24b0744af96eafd426a1f396388923b9c9a7bff5e261a429c35f34be6c9  public/models/punct.onnx" | shasum -a 256 -c -

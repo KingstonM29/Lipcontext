@@ -1,0 +1,168 @@
+import { note, formatWords } from "./notes.js";
+// Render visual results immediately. A separate worker can refine a line
+// without delaying the next camera window or replacing a newer draft.
+export function captions(toggle, status, final, draft, paper) {
+  const worker = new Worker(new URL("./context.worker.js", import.meta.url), {
+    type: "module",
+  });
+  let ready = false,
+    failed = false,
+    current = null,
+    queue = [],
+    lines = [],
+    preview = null;
+  const bullets = document.getElementById("bullets");
+  let listing = false,
+    basic = false;
+  function setList(value) {
+    listing = value;
+    bullets.setAttribute("aria-pressed", String(value));
+    bullets.textContent = value ? "End list" : "• Bullets";
+  }
+  bullets.onclick = () => setList(!listing);
+  function display(line) {
+    line.node.replaceChildren();
+    if (line.note) {
+      if (line.note.text)
+        line.node.textContent = line.note.text + (line.final ? "\n" : "");
+      return;
+    }
+    const raw = line.text.split(" ");
+    const text = toggle.checked ? line.revised : line.text;
+    const words = formatWords(
+      text,
+      toggle.checked ? line.tags : [],
+      line.final,
+    );
+    const revised = text.split(" ");
+    words.forEach((word, i) => {
+      if (i) line.node.append(" ");
+      if (raw[i] === revised[i]) line.node.append(word);
+      else {
+        const mark = document.createElement("mark");
+        mark.textContent = word;
+        mark.title = "Original: " + raw[i];
+        line.node.append(mark);
+      }
+    });
+    if (line.final) line.node.append("\n");
+  }
+  function update() {
+    if (failed)
+      status.textContent = "Context unavailable. Showing original captions.";
+    else if (!toggle.checked)
+      status.textContent = "Showing original lip readings.";
+    else if (!ready) status.textContent = "Loading local context model…";
+    else if (current?.valid || queue.length)
+      status.textContent = "Checking context…";
+    else
+      status.textContent = basic
+        ? "Context on · Basic punctuation"
+        : "Context on · Underlined words changed";
+  }
+  function pump() {
+    if (ready && !current && queue.length) {
+      current = queue.shift();
+      const line = current.line;
+      worker.postMessage({
+        text: line.text,
+        slots: line.slots,
+        history: line.history,
+      });
+    }
+    update();
+  }
+  function disable() {
+    failed = true;
+    ready = false;
+    worker.terminate();
+    queue = [];
+    current = null;
+    toggle.checked = false;
+    toggle.disabled = true;
+    redraw();
+  }
+  worker.onerror = disable;
+  worker.onmessage = ({ data }) => {
+    if (data.error) {
+      console.warn(data.error);
+      disable();
+      return;
+    }
+    if (data.ready) ready = true;
+    else {
+      if (current.valid) {
+        const { line } = current;
+        line.revised = data.text;
+        line.tags = data.tags;
+        basic = !data.punctuationAvailable;
+        display(line);
+      }
+      current = null;
+    }
+    pump();
+  };
+  worker.postMessage({ init: true });
+  function redraw() {
+    for (const line of lines) display(line);
+    if (preview) display(preview);
+    update();
+  }
+  toggle.onchange = () => {
+    if (!toggle.checked) {
+      queue = [];
+      if (current) current.valid = false;
+    }
+    redraw();
+  };
+  return {
+    render(data, isFinal) {
+      if (current && !current.line.final) current.valid = false;
+      queue = queue.filter((job) => job.line.final);
+      preview = null;
+      draft.replaceChildren();
+      if (data.text) {
+        const node = document.createElement("span");
+        const line = {
+          node,
+          final: isFinal,
+          text: data.text,
+          revised: data.text,
+          slots: data.slots || [],
+          note: note(data.text, listing),
+          history: lines
+            .slice(-2)
+            .filter((l) => !l.note && l.text !== data.text)
+            .map((l) => l.text)
+            .join(". "),
+        };
+        if (isFinal) {
+          if (line.note) setList(line.note.continues);
+          lines.push(line);
+          final.append(node);
+        } else {
+          preview = line;
+          draft.append(node);
+        }
+        display(line);
+        if (toggle.checked && !line.note) {
+          // Drop old pending work on slow devices, retaining visual captions.
+          if (queue.length >= 3) queue.shift();
+          queue.push({ line, valid: true });
+        }
+      }
+      paper.scrollTop = paper.scrollHeight;
+      pump();
+    },
+    clear() {
+      if (current) current.valid = false;
+      setList(false);
+      lines = [];
+      queue = [];
+      preview = null;
+      draft.replaceChildren();
+      final.replaceChildren();
+      update();
+    },
+  };
+}

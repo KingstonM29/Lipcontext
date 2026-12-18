@@ -1,8 +1,16 @@
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
+import { captions } from "./captions.js";
 import { makeCropper, draw } from "./mouth.js";
 import { Segmenter, resample } from "./speech.js";
 
 const $ = (id) => document.getElementById(id);
+const transcript = captions(
+  $("context"),
+  $("contextState"),
+  $("final"),
+  $("draft"),
+  $("paper"),
+);
 const video = document.querySelector("video");
 const ctx = document.querySelector("canvas").getContext("2d");
 const segment = new Segmenter();
@@ -24,7 +32,10 @@ const state = (text) => ($("state").textContent = text);
 function send() {
   if (current || !queue.length) return;
   current = queue.shift();
-  reader.postMessage({ pixels: current.pixels }, [current.pixels.buffer]);
+  reader.postMessage(
+    { pixels: current.pixels, context: $("context").checked },
+    [current.pixels.buffer],
+  );
 }
 function submit(job) {
   if (!job?.frames) return;
@@ -67,16 +78,12 @@ reader.onmessage = ({ data }) => {
   if (job.version === version) {
     const text = data.text;
     $("speed").textContent = (data.ms / 1000).toFixed(1) + " s decode";
+    transcript.render(data, job.final);
     if (job.final) {
-      $("draft").textContent = "";
-      if (text) $("final").textContent += text + "\n";
       if (!text && active) say("No words detected. Try facing the light.");
       else if (active)
         say("Green text is provisional. Pause to finish a line.");
-    } else {
-      $("draft").textContent = text;
     }
-    $("paper").scrollTop = $("paper").scrollHeight;
   }
   send();
   if (!active && !current && !failed) state("Camera off");
@@ -189,7 +196,8 @@ $("clear").onclick = () => {
   version++;
   queue = [];
   segment.finish();
-  $("draft").textContent = $("final").textContent = $("speed").textContent = "";
+  transcript.clear();
+  $("speed").textContent = "";
 };
 $("copy").onclick = async () => {
   try {

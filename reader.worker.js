@@ -1,4 +1,5 @@
 import * as ort from "onnxruntime-web/wasm";
+import { beamSearch, alternatives } from "./candidates.js";
 import { decode, PIXELS, SIDE } from "./speech.js";
 ort.env.wasm.wasmPaths = self.location.origin + "/wasm/";
 ort.env.wasm.numThreads = self.crossOriginIsolated
@@ -29,9 +30,17 @@ self.onmessage = async ({ data }) => {
     ]);
     const { log_probs } = await session.run({ video });
     const text = decode(log_probs.data, tokens);
+    const slots =
+      data.context && text
+        ? alternatives(text, beamSearch(log_probs.data, tokens))
+        : [];
     video.dispose();
     log_probs.dispose();
-    self.postMessage({ text, ms: Math.round(performance.now() - start) });
+    self.postMessage({
+      text,
+      slots,
+      ms: Math.round(performance.now() - start),
+    });
   } catch (e) {
     self.postMessage({ error: e.message || String(e) });
   }

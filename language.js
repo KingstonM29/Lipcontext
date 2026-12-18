@@ -9,25 +9,55 @@ env.backends.onnx.wasm.wasmPaths = location.origin + "/wasm/";
 env.backends.onnx.wasm.numThreads = 1;
 const id = "Xenova/bert-base-uncased";
 let tokenizer, model;
-export async function predict(sentence, words) {
+export async function prepare() {
   tokenizer ??= await AutoTokenizer.from_pretrained(id);
-  const ids = words.map((word) => {
-    const tokens = tokenizer.encode(word, { add_special_tokens: false });
-    if (tokens.length !== 1 || tokens[0] === tokenizer.unk_token_id)
-      throw Error("Choose a simpler single word instead of “" + word + "”.");
-    return tokens[0];
-  });
   model ??= await AutoModelForMaskedLM.from_pretrained(id, {
     dtype: "q8",
     device: "wasm",
   });
+}
+export async function predict(sentence, words, skipUnsupported = false) {
+  await prepare();
+  const candidates = [];
+  for (const word of words) {
+    const tokens = tokenizer.encode(word, { add_special_tokens: false });
+    if (tokens.length !== 1 || tokens[0] === tokenizer.unk_token_id) {
+      if (skipUnsupported) continue;
+      throw Error("Choose a simpler single word instead of “" + word + "”.");
+    }
+    candidates.push([word, tokens[0]]);
+  }
+  if (
+    skipUnsupported &&
+    (candidates.length < 2 || candidates[0][0] !== words[0])
+  )
+    return {};
   const input = tokenizer(sentence.replace("_", " [MASK] "));
   const position = Array.from(input.input_ids.data, Number).indexOf(
     tokenizer.mask_token_id,
   );
   if (position < 0) throw Error("Missing mask token.");
   const { logits } = await model(input);
-  return Object.fromEntries(
-    words.map((w, i) => [w, logits.data[position * logits.dims[2] + ids[i]]]),
+  const scores = Object.fromEntries(
+    candidates.map(([word, i]) => [
+      word,
+      logits.data[position * logits.dims[2] + i],
+    ]),
   );
+  logits.dispose();
+  return scores;
+}
+
+// The restoration checkpoint uses the same uncased WordPiece vocabulary.
+// Labels apply to the first subtoken of each whitespace-delimited word.
+export function wordPieces(words) {
+  const [cls, sep] = tokenizer.encode("");
+  const input = [cls],
+    positions = [];
+  for (const word of words) {
+    positions.push(input.length);
+    input.push(...tokenizer.encode(word, { add_special_tokens: false }));
+  }
+  input.push(sep);
+  return { input, positions };
 }

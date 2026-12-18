@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lipcontext · Silent word lab</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>◖◗ Lipcontext</strong><small>01 / SILENT WORD LAB</small>
+      </header>
+      <h1>What did you mouth?</h1>
+      <p>Teach your camera a few words. Let the sentence break a tie.</p>
+      <section>
+        <article>
+          <h2>01 &nbsp; Motion</h2>
+          <div class="preview">
+            <video muted autoplay playsinline></video
+            ><span id="hint">Camera off</span>
+          </div>
+          <div>
+            <button id="camera">Start camera</button
+            ><small> No microphone</small>
+          </div>
+          <p>
+            Face the camera. Mouth one word during the two-second recording.
+            Repeat for each word.
+          </p>
+          <div class="line">
+            <input
+              aria-label="Training word"
+              id="word"
+              value="bat"
+              maxlength="20"
+            /><button id="teach" disabled>Record example</button>
+          </div>
+          <p id="list">No examples yet</p>
+          <button id="clear">Clear examples</button>
+        </article>
+        <article>
+          <h2>02 &nbsp; Context</h2>
+          <label for="sentence">Use one _ for the missing word.</label>
+          <textarea id="sentence" maxlength="220">
+In the dark cave, a _ flew past me.</textarea
+          >
+          <div>
+            <button id="guess" disabled>Read my lips</button>
+            <button id="demo">Try a text demo</button>
+          </div>
+          <p>
+            The demo gives <b>bat</b>, <b>pat</b> and <b>mat</b> equal motion
+            scores. Edit the sentence and try again.
+          </p>
+          <hr />
+          <div aria-live="polite">
+            <small id="status">Ready for a demo</small>
+            <h3 id="result"></h3>
+          </div>
+          <div id="choices"></div>
+        </article>
+      </section>
+      <footer>
+        Experimental · Examples stay in memory until you clear them or reload.
+        Predictions can be wrong.
+      </footer>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

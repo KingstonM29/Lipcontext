@@ -1,0 +1,8 @@
+node_modules/
+public/models/
+public/wasm/
+dist/
+.DS_Store
+.env*
+*.mp4
+*.webm

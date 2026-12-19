@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decode, Segmenter, resample, PIXELS } from "./speech.js";
+import { decode, Segmenter, resample, PIXELS, frameTime } from "./speech.js";
 
 test("CTC collapses adjacent repeats but preserves repeats separated by blanks", () => {
   const tokens = ["<blank>", "▁HE", "L", "O", "▁WORLD", "<eos>"];
@@ -44,4 +44,18 @@ test("long uninterrupted motion bounds inference windows", () => {
   const jobs = simulate(16, (t) => t % 160 < 80);
   assert.equal(jobs.filter((job) => job.final).length, 2);
   assert.ok(jobs.every((job) => job.frames.length <= 181));
+});
+
+test("phrases end when the browser reports no media time", () => {
+  const segment = new Segmenter();
+  const jobs = [];
+  for (let i = 0; i < 90; i++) {
+    const at = 5000 + i * 33;
+    const time = frameTime({ mediaTime: 0, presentationTime: at + 4, captureTime: at });
+    const gap = i < 45 ? (i % 8) * 0.02 : 0;
+    const job = segment.push({ time, gap, width: 0.9 });
+    if (job) jobs.push(job.final);
+  }
+  assert.deepEqual(jobs.at(-1), true);
+  assert.equal(frameTime({ mediaTime: 0, presentationTime: 7 }), 7);
 });

@@ -16,6 +16,8 @@ if [ "$(uname -s)" = Darwin ] && [ "${1:-}" != "--browser" ]; then
   if [ "${1:-}" = "--check" ]; then
     exec .build/Lipcontext.app/Contents/MacOS/Lipcontext --check
   fi
-  exec open .build/Lipcontext.app
+  # Install it so it opens from Applications, Spotlight or the Dock.
+  rsync -a --delete .build/Lipcontext.app /Applications/
+  exec open /Applications/Lipcontext.app
 fi
 exec node launch.js "$@"

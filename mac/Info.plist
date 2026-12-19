@@ -4,6 +4,7 @@
 <key>CFBundleIdentifier</key><string>com.kingstonm29.lipcontext</string>
 <key>CFBundleName</key><string>Lipcontext</string>
 <key>CFBundleExecutable</key><string>Lipcontext</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>3</string>
 <key>CFBundleShortVersionString</key><string>0.3</string>

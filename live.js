@@ -3,7 +3,7 @@ import { captions } from "./captions.js";
 import { makeFixer } from "./fix.js";
 import { makeCropper } from "./mouth.js";
 import { rate } from "./practice-take.js";
-import { Segmenter, resample } from "./speech.js";
+import { frameTime, Segmenter, resample } from "./speech.js";
 import { loadEyeMm } from "./settings.js";
 import { createTracker, MESH_EDGES } from "./tracker.js";
 import { makeView } from "./view.js";
@@ -32,6 +32,7 @@ let tracker,
   ready = false,
   failed = false,
   active = false,
+  resume = false, // The camera stopped only because the window was covered.
   session = 0,
   crop,
   lastSeen;
@@ -153,8 +154,8 @@ reader.onmessage = ({ data }) => {
 reader.postMessage({ init: true });
 
 function stop(finish = true) {
-  active = false;
-  post("stop");
+  active = resume = false;
+  post("stop", { failed });
   typing.clear();
   session++;
   video.srcObject?.getTracks().forEach((track) => track.stop());
@@ -172,7 +173,7 @@ function tick(id) {
     if (!active || id !== session) return;
     try {
       const t = performance.now();
-      const time = meta.mediaTime * 1000;
+      const time = frameTime(meta);
       const result = tracker.detectForVideo(video, t);
       const face = result.faceLandmarks[0];
       const frame = face && crop(video, face, time);
@@ -228,7 +229,9 @@ async function checkTracker() {
 }
 async function start() {
   const id = ++session;
+  resume = false;
   active = true;
+  post("camera");
   $("toggle").textContent = "Stop camera";
   state("Allow camera");
   say("Allow video access to start. No microphone needed.");
@@ -294,8 +297,16 @@ $("copy").onclick = async () => {
     say("Select the text and press ⌘C to copy.");
   }
 };
+// Type at cursor turns the camera on if it is off.
+window.addEventListener("lipcontext-start", () => {
+  if (!active && !failed) start();
+});
 window.addEventListener("pagehide", () => stop(false));
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && active) stop();
+  if (document.hidden && active) {
+    stop();
+    resume = true;
+    say("Camera paused because this window was covered.");
+  } else if (!document.hidden && resume) start();
 });
 if (!window.lipcontextCheck) start();

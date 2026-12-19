@@ -1,3 +1,4 @@
+import { frameTime } from "./speech.js";
 import { draw, makeCropper } from "./mouth.js";
 import { phrases } from "./phrases.js";
 import { nextPhrase, problem, rate, trim } from "./practice-take.js";
@@ -124,7 +125,7 @@ function tick(id) {
   video.requestVideoFrameCallback((_, meta) => {
     if (id !== session) return;
     try {
-      const time = meta.mediaTime * 1000;
+      const time = frameTime(meta);
       const face = tracker.detectForVideo(video, performance.now())
         .faceLandmarks[0];
       draw(ctx, face);

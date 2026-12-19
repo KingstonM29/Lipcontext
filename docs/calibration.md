@@ -20,14 +20,14 @@ The [interpupillary reference](https://pmc.ncbi.nlm.nih.gov/articles/PMC3332314/
 
 | Display | Landmark indices | Interpretation |
 | --- | --- | --- |
-| Dashed horizontal | 468–473 | Iris centers approximate the interpupillary axis when looking forward |
-| Dashed vertical | Perpendicular through the midpoint | Reference for lateral movement |
+| Violet dashed horizontal | 468–473 | Iris centers approximate the interpupillary axis when looking forward |
+| Violet dashed vertical | Perpendicular through the midpoint | Reference for lateral movement |
 | Blue | 61–291 | Mouth width between left and right corners (cheilion) |
 | Gold | 13–14 | Central gap between inner lip edges |
 | Gold | 2–0 | Approximate philtrum height from nose base to upper lip border |
-| Outer lip height | 0–17 | Upper to lower vermilion borders, including any opening |
-| White chin point | 152 | Vertical change in chin position since rest, a proxy for jaw movement |
-| Side ticks | 129–358, 234–454, 172–397 | Projected widths at the nose, cheeks and jaw |
+| Gold lip border points | 0–17 | Upper to lower vermilion borders, including any opening |
+| Coral chin point | 152 | Vertical change in chin position since rest, a proxy for jaw movement |
+| Coral side ticks | 129–358, 234–454, 172–397 | Projected widths at the nose, cheeks and jaw |
 
 [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) supplies 478 points and expression coefficients. Jaw open and mouth pucker are model scores. They do not represent millimeters, probabilities or phonemes.
 

@@ -2,6 +2,10 @@ export const SIDE = 88,
   STEP = 40,
   PIXELS = SIDE * SIDE;
 
+// When a camera frame was taken, in milliseconds. WebKit can report a media
+// time of zero for every live frame, which would stop phrases from ending.
+export const frameTime = (meta) => meta.captureTime ?? meta.presentationTime;
+
 export function decode(logits, tokens) {
   const n = tokens.length;
   if (!n || !logits.length || logits.length % n)

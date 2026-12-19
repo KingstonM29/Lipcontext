@@ -3,7 +3,7 @@
 }
 body {
   margin: 0;
-  background: #0d0d0e;
+  background: #000000;
   color: #f5f5f5;
   font: 16px/1.5 system-ui;
 }
@@ -25,7 +25,7 @@ strong {
 small,
 footer {
   font: 13px/1.6 monospace;
-  color: #a9a9ae;
+  color: #ababab;
 }
 h1 {
   font-size: clamp(34px, 5vw, 60px);
@@ -34,7 +34,7 @@ h1 {
   line-height: 1.1;
 }
 p {
-  color: #a9a9ae;
+  color: #ababab;
   margin: 12px 0 20px;
 }
 section {
@@ -43,7 +43,7 @@ section {
   gap: 18px;
 }
 article {
-  background: #1b1b1d;
+  background: #101010;
   padding: 24px;
   border-radius: 20px;
   min-width: 0;
@@ -65,7 +65,7 @@ textarea {
   border: 0;
   padding: 11px 14px;
   border-radius: 10px;
-  background: #39393d;
+  background: #3a3a3a;
   color: inherit;
 }
 textarea {
@@ -86,7 +86,7 @@ button {
   font-size: 14px;
 }
 button:hover {
-  background: #4a4a4f;
+  background: #4c4c4c;
 }
 #camera,
 #guess,
@@ -124,7 +124,7 @@ span {
 }
 hr {
   border: 0;
-  border-top: 1px solid #343437;
+  border-top: 1px solid #353535;
   margin: 24px 0;
 }
 footer {
@@ -143,4 +143,10 @@ footer {
   article {
     padding: 18px;
   }
+}
+a {
+  color: #ababab;
+}
+a:hover {
+  color: #ffffff;
 }

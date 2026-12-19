@@ -21,7 +21,7 @@ npm test
 
 Setup downloads about 900 MB of model files on the first run and keeps about 560 MB. The check builds the local app and tests its face tracker, decoder and context worker on synthetic inputs. It passes a finished caption through Type at cursor into a temporary, in-memory text view and checks spacing, lists, duplicate results, cursor movement and cancellation. This needs no Camera or Accessibility permission. Use the blank note test below to verify actual insertion in another app.
 
-Launch the built app again with `open .build/Lipcontext.app` from the repo. The app bundle includes the models locally. Keep it out of Git.
+The last command installs the app in **Applications**. Open it from there next time. Run `./Start.command` again only after updating. The app bundle includes the models locally. Keep it out of Git.
 
 1. Allow **Camera** for Lipcontext. Face the camera in good lighting and wait for **Ready**. Expand **Face calibration**, capture your rest pose, then select **Calibrate movements** and follow the prompts. For millimeter estimates, first use **Calibrate with a card** with a blank 85.6 mm wide card or enter your measured pupil distance. For camera distance, enter a measured starting distance and check it against a second distance. See the [measurement guide](docs/calibration.md) for the lines, math and limitations.
 2. Mouth a short phrase naturally. Try “I would love to hear from you.” Pause with your mouth still for about a second between phrases.
@@ -31,9 +31,9 @@ Launch the built app again with `open .build/Lipcontext.app` from the repo. The 
 
 ### Type in another Mac app
 
-Typing starts off. Click **Type at cursor** and enable **Lipcontext** in **System Settings → Privacy & Security → Accessibility**. This is a broad macOS permission. Only enable it for a build you trust. If macOS asks you to reopen the app, do so, then click **Type at cursor** again.
+Typing starts off. Click **Type at cursor** and enable **Lipcontext** in **System Settings → Privacy & Security → Accessibility**. This is a broad macOS permission. Only enable it for a build you trust. Typing starts once the permission is on. If macOS asks you to reopen the app, do so, then click **Type at cursor** again.
 
-Keep the small floating window visible. Click an empty text area in a new Notes note and mouth one sentence. Leave the insertion point there through the pause and context check. The app inserts finished text, including bullet line breaks, using the macOS Accessibility selected-text API. It never presses Return, sends messages, or uses the clipboard for dictation. Test in a blank note before using a Messages draft. Review predictions before sending.
+Keep the small floating window visible. While the camera is on, the window also shrinks to this panel when you switch apps. Click Lipcontext in the Dock to enlarge it. Click an empty text area in a new Notes note and mouth one sentence. Leave the insertion point there through the pause and context check. The app inserts finished text, including bullet line breaks, using the macOS Accessibility selected-text API. It never presses Return, sends messages, or uses the clipboard for dictation. Test in a blank note before using a Messages draft. Review predictions before sending.
 
 Click **Stop typing** to return to captions only. Typing skips standard secure controls, nonempty selections and changed fields or insertion positions. Some apps and custom editors do not expose writable selected text. Use Copy for those. Rebuilding the locally signed app can require reauthorizing Accessibility. The Chrome fallback, `./Start.command --browser`, only supports captions.
 

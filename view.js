@@ -5,8 +5,15 @@ import { makeMesh } from "./mesh.js";
 import { Neutral, SHAPES, Scale, measure, shape } from "./shapes.js";
 import { SIDE } from "./speech.js";
 
-const LINE = "#ffffff",
-  SOFT = "#ffffffa6";
+// Each line shares its color with the number it explains (see live.css).
+const css = getComputedStyle(document.documentElement);
+const [EYES, WIDTH, HEIGHT, FACE, LIPS] = [
+  "eyes",
+  "width",
+  "height",
+  "face",
+  "lips",
+].map((name) => css.getPropertyValue("--" + name).trim());
 const TRACE_MS = 5000;
 const $ = (id) => document.getElementById(id);
 const mix = (old, next, amount) =>
@@ -98,9 +105,13 @@ export function makeView(stage, lens, ctx, edges) {
     const line = (points, color, width = 1.3, dash = []) => {
       ctx.beginPath();
       for (const point of points) ctx.lineTo(...point);
+      ctx.setLineDash(dash.map((d) => d * unit));
+      // A dark edge keeps the line readable on any skin tone or background.
+      ctx.strokeStyle = "#00000059";
+      ctx.lineWidth = (width + 1) * unit;
+      ctx.stroke();
       ctx.strokeStyle = color;
       ctx.lineWidth = width * unit;
-      ctx.setLineDash(dash.map((d) => d * unit));
       ctx.stroke();
       ctx.setLineDash([]);
     };
@@ -122,8 +133,8 @@ export function makeView(stage, lens, ctx, edges) {
       const down = [left[1] - right[1], right[0] - left[0]];
       line(
         [beyond(center, left, 2), beyond(center, right, 2)],
-        SOFT,
-        1.1,
+        EYES,
+        1.8,
         [5, 4],
       );
       line(
@@ -131,11 +142,12 @@ export function makeView(stage, lens, ctx, edges) {
           center[0] + down[0] * t,
           center[1] + down[1] * t,
         ]),
-        SOFT,
-        1.1,
+        EYES,
+        1.8,
         [5, 4],
       );
-      for (const pt of [left, right, p(152)]) dot(pt, LINE, 2.3);
+      for (const pt of [left, right]) dot(pt, EYES, 3);
+      dot(p(152), FACE, 3);
       for (const [a, b] of [
         [129, 358],
         [234, 454],
@@ -147,23 +159,21 @@ export function makeView(stage, lens, ctx, edges) {
           [A, B],
           [B, A],
         ]) {
-          line([start, beyond(start, end, 0.13)], SOFT, 1.4);
-          dot(start, LINE, 2.2);
+          line([start, beyond(start, end, 0.13)], FACE, 2.2);
+          dot(start, FACE, 2.8);
         }
       }
-      const blue = "#82d4ff",
-        gold = "#ffcd73";
-      line([p(61), p(291)], blue, 1.3);
-      line([p(2), p(0)], gold, 1.7);
-      line([p(13), p(14)], gold, 1.8);
-      for (const id of [61, 291]) dot(p(id), blue, 2.8);
-      for (const id of [2, 0, 13, 14, 17]) dot(p(id), gold, 2.1);
+      line([p(61), p(291)], WIDTH, 1.8);
+      line([p(2), p(0)], HEIGHT, 1.7);
+      line([p(13), p(14)], HEIGHT, 1.8);
+      for (const id of [61, 291]) dot(p(id), WIDTH, 2.8);
+      for (const id of [2, 0, 13, 14, 17]) dot(p(id), HEIGHT, 2.1);
     }
     if (outline) {
       ctx.lineJoin = "round";
-      line(OUTER.slice(0, 11).map(p), LINE, 1.8);
-      line([...OUTER.slice(10), OUTER[0]].map(p), LINE, 1.8);
-      line([...INNER, INNER[0]].map(p), LINE, 1.5);
+      line(OUTER.slice(0, 11).map(p), LIPS, 1.8);
+      line([...OUTER.slice(10), OUTER[0]].map(p), LIPS, 1.8);
+      line([...INNER, INNER[0]].map(p), LIPS, 1.5);
     }
     if (guides && size.open != null) {
       // The canvas is mirrored with the video, so flip the text back.
@@ -175,10 +185,17 @@ export function makeView(stage, lens, ctx, edges) {
       ctx.font = "600 13px system-ui";
       ctx.lineWidth = 4;
       ctx.strokeStyle = "#000000cc";
-      ctx.fillStyle = "#fff";
-      const text = `≈ ${size.width.toFixed(1)} × ${size.open.toFixed(1)} ${size.unit}`;
-      ctx.strokeText(text, 0, 26);
-      ctx.fillText(text, 0, 26);
+      // Right to left: opening, then width.
+      let x0 = 0;
+      for (const [text, color] of [
+        [` × ${size.open.toFixed(1)} ${size.unit}`, HEIGHT],
+        [`≈ ${size.width.toFixed(1)}`, WIDTH],
+      ]) {
+        ctx.fillStyle = color;
+        ctx.strokeText(text, x0, 26);
+        ctx.fillText(text, x0, 26);
+        x0 -= ctx.measureText(text).width;
+      }
       ctx.restore();
     }
   }
@@ -193,8 +210,8 @@ export function makeView(stage, lens, ctx, edges) {
     const { width: W, height: H } = trace.canvas;
     trace.clearRect(0, 0, W, H);
     for (const [key, color, low, high] of [
-      ["width", "#8a8a90", 0.5, 1.1],
-      ["open", LINE, 0, 0.45],
+      ["width", WIDTH, 0.5, 1.1],
+      ["open", HEIGHT, 0, 0.45],
     ]) {
       trace.beginPath();
       let last = null;

@@ -7,13 +7,16 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
     var web:WKWebView!
     var server:LocalAssets!
     var origin:URL!
-    let status=NSTextField(labelWithString:"Captions only · no typing")
+    let status=NSTextField(labelWithString:"Not typing · Click Type at cursor to write in another app")
     let button=NSButton(title:"Type at cursor",target:nil,action:nil)
     let checking=CommandLine.arguments.contains("--check")
     private lazy var typingCheck = TypingCheck()
     private lazy var practiceCheck = PracticeStore.temporary()
     private lazy var typing = checking ? typingCheck.typing : Typing()
     private var practiceLoaded:(()->Void)?
+    private var permission:Timer?
+    private var cameraOn=false
+    private var small=false
     var enabled=false
     var full=NSRect.zero
     func applicationDidFinishLaunching(_ notification:Notification){
@@ -84,35 +87,66 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         } catch {status.stringValue=error.localizedDescription}
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
+    // WebKit pauses a covered window, which would stop the camera. Keep a small
+    // panel on top while another app is in use.
+    func shrink(_ on:Bool){
+        guard on != small else {return}
+        small=on
+        if on {
+            full=window.frame
+            window.level = .floating
+            window.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
+            let screen=(window.screen ?? NSScreen.main!).visibleFrame
+            window.setFrame(NSRect(x:screen.maxX-424,y:screen.maxY-408,width:410,height:394),display:true)
+        } else {
+            window.level = .normal
+            window.collectionBehavior=[]
+            window.setFrame(full,display:true)
+        }
+        web.evaluateJavaScript("document.body.classList.toggle('dictating',\(on))")
+    }
+    func applicationDidResignActive(_ notification:Notification){
+        if cameraOn && !checking {shrink(true)}
+    }
+    func applicationDidBecomeActive(_ notification:Notification){
+        // A click inside the panel should reach its buttons, not resize it.
+        if !enabled && !window.frame.contains(NSEvent.mouseLocation) {shrink(false)}
+    }
     func applicationDidHide(_ notification:Notification){pause()}
     @objc func toggle(){
         if enabled { pause();return }
         guard AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String:true] as CFDictionary) else {
-            status.stringValue="Enable Lipcontext in Privacy & Security → Accessibility, then try again."
+            status.stringValue="Turn on Lipcontext in Privacy & Security → Accessibility. Typing starts once it is on."
+            waitForPermission()
             return
         }
+        permission?.invalidate()
         enabled=true
-        full=window.frame
-        window.level = .floating
-        window.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
-        let screen=window.screen!.visibleFrame
-        window.setFrame(NSRect(x:screen.maxX-424,y:screen.maxY-408,width:410,height:394),display:true)
+        web.evaluateJavaScript("window.dispatchEvent(new Event('lipcontext-start'))")
+        shrink(true)
         window.title="Lipcontext · Typing on"
         button.title="Stop typing"
         status.stringValue="Click in Notes or Messages, then mouth a phrase."
-        web.evaluateJavaScript("document.body.classList.add('dictating')")
+    }
+    // Finish the click that asked for permission, for up to 15 minutes.
+    func waitForPermission(){
+        permission?.invalidate()
+        let end=Date().addingTimeInterval(900)
+        permission=Timer.scheduledTimer(withTimeInterval:1,repeats:true){[weak self] timer in
+            guard let self,Date()<end else {timer.invalidate();return}
+            guard AXIsProcessTrusted(),button.isEnabled,!enabled else {return}
+            timer.invalidate()
+            toggle()
+        }
     }
     func pause(){
         typing.clear()
+        if !cameraOn || NSApp.isActive {shrink(false)}
         guard enabled else {return}
         enabled=false
         button.title="Type at cursor"
-        status.stringValue="Captions only · no typing"
+        status.stringValue="Not typing · Click Type at cursor to write in another app"
         window.title="Lipcontext"
-        window.level = .normal
-        window.collectionBehavior=[]
-        window.setFrame(full,display:true)
-        web.evaluateJavaScript("document.body.classList.remove('dictating')")
     }
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
         guard let url=action.request.url, url.scheme=="http",url.host=="127.0.0.1",url.port==origin?.port,
@@ -148,6 +182,8 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         }
     }
     func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){
+        // Leaving the live page also sends a late stop message.
+        if webView.url != origin {button.isEnabled=false}
         practiceLoaded?()
         practiceLoaded=nil
     }
@@ -186,7 +222,13 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         if checking && kind != "begin" && kind != "finish" { return }
         switch kind {
         case "ready": button.isEnabled=true
-        case "stop": pause(); button.isEnabled=false
+        case "camera":
+            cameraOn=true
+            if !NSApp.isActive {shrink(true)}
+        case "stop":
+            cameraOn=false
+            pause()
+            button.isEnabled=(data["failed"] as? Bool) != true
         case "reset": typing.clear()
         default:
             guard enabled || checking,let id=data["id"] as? Int else {return}

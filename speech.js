@@ -54,14 +54,16 @@ export class Segmenter {
     return clip;
   }
   push(frame) {
-    const { time, gap, width } = frame;
+    const { time, gap, width, thresholds } = frame;
     this.frames.push(frame);
     if (!this.active)
       while (time - this.frames[0].time > 360) this.frames.shift();
     const moving = this.frames.some(
       (f) =>
+        f.thresholds === thresholds &&
         time - f.time < 220 &&
-        (Math.abs(f.gap - gap) > 0.035 || Math.abs(f.width - width) > 0.055),
+        (Math.abs(f.gap - gap) > (thresholds?.gap ?? 0.035) ||
+          Math.abs(f.width - width) > (thresholds?.width ?? 0.055)),
     );
     if (moving) {
       if (!this.active) this.lastDraft = this.frames[0].time;

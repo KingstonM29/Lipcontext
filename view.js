@@ -1,3 +1,5 @@
+import { personalShape } from "./calibration.js";
+import { calibrationPanel } from "./calibration-panel.js";
 import { INNER, OUTER } from "./mouth.js";
 import { makeMesh } from "./mesh.js";
 import { Neutral, SHAPES, Scale, measure, shape } from "./shapes.js";
@@ -11,13 +13,13 @@ const mix = (old, next, amount) =>
   old == null ? next : old + (next - old) * amount;
 const pencil = (id) => $(id).getContext("2d");
 
-// Draws the camera guides and the mouth panels. It only reads landmarks and
-// the model's picture, so it cannot change what gets recognized.
+// Calibration adjusts the movement gate. It never draws into decoder input.
 // Mouth sizes show tenths: they move by only a few millimetres.
 const SIZES = { open: 1, width: 1, nose: 0, cheeks: 0, jaw: 0, eyes: 0 };
 
 export function makeView(stage, lens, ctx, edges) {
   let scale = new Scale();
+  const calibration = calibrationPanel(() => scale.measured);
   const mesh = makeMesh($("mesh"), edges),
     model = pencil("model"),
     trace = pencil("trace");
@@ -40,6 +42,7 @@ export function makeView(stage, lens, ctx, edges) {
   clear();
 
   function clear() {
+    calibration.clear();
     view = [];
     zoom = null;
     neutral = new Neutral();
@@ -51,7 +54,8 @@ export function makeView(stage, lens, ctx, edges) {
     for (const c of [ctx, model, trace])
       c.clearRect(0, 0, c.canvas.width, c.canvas.height);
     for (const row of rows.values()) row.classList.remove("on");
-    for (const id of [...Object.keys(SIZES).map((key) => key + "Size"), "fps"]) $(id).textContent = "–";
+    for (const id of [...Object.keys(SIZES).map((key) => key + "Size"), "fps"])
+      $(id).textContent = "–";
     $("fps").classList.remove("low");
   }
 
@@ -112,27 +116,48 @@ export function makeView(stage, lens, ctx, edges) {
       a[1] + (b[1] - a[1]) * t,
     ];
     if (guides) {
-      const left = middle(p(33), p(133)),
-        right = middle(p(362), p(263)),
-        center = middle(left, right);
-      const across = [right[0] - left[0], right[1] - left[1]];
-      line([beyond(center, left, 6), beyond(center, right, 6)], SOFT);
-      // The midline stays square to the eyes, so a tilted head is easy to see.
-      const down = [-across[1], across[0]];
+      const left = face[468] ? p(468) : middle(p(33), p(133));
+      const right = face[473] ? p(473) : middle(p(362), p(263));
+      const center = middle(left, right);
+      const down = [left[1] - right[1], right[0] - left[0]];
       line(
-        [-3, 5].map((t) => [center[0] + down[0] * t, center[1] + down[1] * t]),
+        [beyond(center, left, 2), beyond(center, right, 2)],
         SOFT,
+        1.1,
+        [5, 4],
       );
-      for (const [eye, nose, corner] of [
-        [133, 98, 61],
-        [362, 327, 291],
+      line(
+        [-1.2, 2.1].map((t) => [
+          center[0] + down[0] * t,
+          center[1] + down[1] * t,
+        ]),
+        SOFT,
+        1.1,
+        [5, 4],
+      );
+      for (const pt of [left, right, p(152)]) dot(pt, LINE, 2.3);
+      for (const [a, b] of [
+        [129, 358],
+        [234, 454],
+        [172, 397],
       ]) {
-        line([p(eye), p(corner)], SOFT);
-        line([p(corner), beyond(p(eye), p(corner), 1.5)], SOFT, 1.3, [
-          3, 4,
-        ]);
-        for (const id of [eye, nose, corner]) dot(p(id), LINE);
+        const A = p(a),
+          B = p(b);
+        for (const [start, end] of [
+          [A, B],
+          [B, A],
+        ]) {
+          line([start, beyond(start, end, 0.13)], SOFT, 1.4);
+          dot(start, LINE, 2.2);
+        }
       }
+      const blue = "#82d4ff",
+        gold = "#ffcd73";
+      line([p(61), p(291)], blue, 1.3);
+      line([p(2), p(0)], gold, 1.7);
+      line([p(13), p(14)], gold, 1.8);
+      for (const id of [61, 291]) dot(p(id), blue, 2.8);
+      for (const id of [2, 0, 13, 14, 17]) dot(p(id), gold, 2.1);
     }
     if (outline) {
       ctx.lineJoin = "round";
@@ -151,7 +176,7 @@ export function makeView(stage, lens, ctx, edges) {
       ctx.lineWidth = 4;
       ctx.strokeStyle = "#000000cc";
       ctx.fillStyle = "#fff";
-      const text = `${size.width.toFixed(1)} × ${size.open.toFixed(1)} mm`;
+      const text = `≈ ${size.width.toFixed(1)} × ${size.open.toFixed(1)} ${size.unit}`;
       ctx.strokeText(text, 0, 26);
       ctx.fillText(text, 0, 26);
       ctx.restore();
@@ -190,38 +215,75 @@ export function makeView(stage, lens, ctx, edges) {
 
   function update(face, frame, time, fps, options) {
     const { videoWidth: w, videoHeight: h } = options.video;
+    const { base, values, g, collecting } = calibration.update(
+      face,
+      frame,
+      time,
+      w,
+      h,
+      options.expressions,
+    );
     if (!face) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-      return;
+      size = {};
+      mesh?.clear();
+      model.clearRect(0, 0, SIDE, SIDE);
+      for (const row of rows.values()) row.classList.remove("on");
+      for (const key in SIZES) $(key + "Size").textContent = "–";
+      return collecting;
     }
     const m = measure(face, w, h);
     neutral.push(m.width);
     if (!m.turned) scale.push(m.eyesByIris);
     // Widths read short on a turned head, so show nothing instead.
-    const mm = m.turned ? null : scale.eyeMm;
+    const mm = base
+      ? values
+        ? (base.scale ?? 100)
+        : null
+      : m.turned
+        ? null
+        : scale.eyeMm;
+    size.unit = values?.unit ?? "mm";
     for (const key in SIZES)
       size[key] = mm && (key === "eyes" ? mm : m[key] * mm);
+    if (values) {
+      size.open = values.open;
+      size.width = values.width;
+    }
     overlay(face, w, h, frameFace(face, w, h), options);
     if (frame) showPicture(frame.pixels);
     mesh?.update(face, w, h, time);
     history.push({ time, open: m.open, width: m.width });
     while (time - history[0].time > TRACE_MS) history.shift();
     drawTrace(time);
-    const current = shape(m, neutral.value);
+    const current = values
+      ? base.poses
+        ? personalShape(g, base)
+        : shape(g, base.width)
+      : shape(m, neutral.value);
     for (const [id, row] of rows) row.classList.toggle("on", id === current);
-    if (time - shown < 150) return;
+    if (time - shown < 150) return collecting;
     shown = time;
     for (const [key, digits] of Object.entries(SIZES))
       $(key + "Size").textContent =
-        size[key] == null ? "–" : size[key].toFixed(digits) + " mm";
-    $("scaleNote").textContent = m.turned
-      ? "Face the camera to measure."
-      : scale.calibrated
-        ? "Calibrated to you."
-        : "Estimated scale.";
+        size[key] == null
+          ? "–"
+          : "≈ " + size[key].toFixed(digits) + " " + size.unit;
+    $("scaleNote").textContent = base
+      ? values
+        ? base.scale
+          ? base.source + " scale"
+          : "% of eye spacing"
+        : "Face the camera to measure."
+      : m.turned
+        ? "Face the camera to measure."
+        : scale.calibrated
+          ? "Card scale · approximate"
+          : "Estimated from a typical iris.";
     $("fps").textContent = fps ? fps + " fps" : "–";
     $("fps").classList.toggle("low", !!fps && fps < 25);
+    return collecting;
   }
   const calibrate = (eyeMm) => (scale = new Scale(eyeMm));
   return { update, clear, calibrate };

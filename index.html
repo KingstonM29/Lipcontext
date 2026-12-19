@@ -25,19 +25,107 @@
           <a href="/lab.html">Word lab ↗</a>
         </nav>
       </header>
+      <details id="calibration">
+        <summary>
+          Face calibration
+          <small id="calStatus" role="status"
+            >Optional · start the camera first</small
+          >
+        </summary>
+        <p>
+          Look at the lens, keep your head level and rest your lips together.
+          Hold still for two seconds. Both measurements are optional.
+        </p>
+        <form id="calForm">
+          <label
+            >Pupil distance (mm)<input
+              id="pd"
+              type="number"
+              min="30"
+              max="90"
+              step="any"
+              placeholder="Measured PD"
+          /></label>
+          <label
+            >Eyes to camera (cm)<input
+              id="cm"
+              type="number"
+              min="15"
+              max="250"
+              step="any"
+              placeholder="Measured distance"
+          /></label>
+          <button id="capture" disabled>Capture rest pose</button>
+          <button type="button" id="rangeCal" hidden>
+            Calibrate movements
+          </button>
+          <button id="resetCal" type="button">Reset</button>
+        </form>
+        <div id="calRange" hidden></div>
+        <form id="verifyForm" hidden>
+          <label
+            >Second distance (cm)
+            <input
+              id="second"
+              type="number"
+              min="15"
+              max="250"
+              step="any"
+              required
+              placeholder="Move at least 5 cm"
+          /></label>
+          <button>Check distance</button>
+          <output id="verification"></output>
+        </form>
+        <p id="calInfo">
+          For millimeters, use your saved card scale or enter the total distance
+          between your pupils to override it. Without either, the rest pose uses
+          a percentage of eye spacing. Camera distance requires a measured
+          starting distance and fixed zoom.
+        </p>
+        <details class="calHelp">
+          <summary>How to read the guides</summary>
+          <p>
+            · White lines mark the pupil axis and its perpendicular bisector.
+            Blue joins the mouth corners. Gold marks the philtrum and inner lip
+            gap. Short side ticks show estimated cheek, nose and jaw widths.
+          </p>
+        </details>
+      </details>
       <section class="work">
         <aside class="panel">
           <h2>Mouth shape</h2>
           <ul id="shapes"></ul>
           <h2>Measurements</h2>
           <dl>
-            <div><dt>Opening</dt><dd id="openSize">–</dd></div>
-            <div><dt>Width</dt><dd id="widthSize">–</dd></div>
-            <div><dt>Nose</dt><dd id="noseSize">–</dd></div>
-            <div><dt>Cheeks</dt><dd id="cheeksSize">–</dd></div>
-            <div><dt>Jaw</dt><dd id="jawSize">–</dd></div>
-            <div><dt>Eyes</dt><dd id="eyesSize">–</dd></div>
-            <div><dt>Camera</dt><dd id="fps">–</dd></div>
+            <div>
+              <dt>Opening</dt>
+              <dd id="openSize">–</dd>
+            </div>
+            <div>
+              <dt>Width</dt>
+              <dd id="widthSize">–</dd>
+            </div>
+            <div>
+              <dt>Nose</dt>
+              <dd id="noseSize">–</dd>
+            </div>
+            <div>
+              <dt>Cheeks</dt>
+              <dd id="cheeksSize">–</dd>
+            </div>
+            <div>
+              <dt>Jaw</dt>
+              <dd id="jawSize">–</dd>
+            </div>
+            <div>
+              <dt>Eye span</dt>
+              <dd id="eyesSize">–</dd>
+            </div>
+            <div>
+              <dt>Camera</dt>
+              <dd id="fps">–</dd>
+            </div>
           </dl>
           <small id="scaleNote">Estimated scale.</small>
           <a href="/calibrate.html">Calibrate with a card</a>
@@ -47,29 +135,82 @@
             <video muted playsinline autoplay></video>
             <canvas id="overlay" aria-hidden="true"></canvas>
           </div>
+          <div id="calCoach" hidden>
+            <strong id="calPrompt"></strong
+            ><progress id="calProgress" max="1" value="0"></progress>
+          </div>
           <div id="state">Starting…</div>
           <div id="guide">Look toward the camera</div>
         </div>
         <aside class="views">
           <figure>
             <figcaption>3D mouth <small>depth estimated</small></figcaption>
-            <canvas id="mesh" tabindex="0" role="img" aria-label="3D model of your mouth. Drag or use the arrow keys to turn it."></canvas>
+            <canvas
+              id="mesh"
+              tabindex="0"
+              role="img"
+              aria-label="3D model of your mouth. Drag or use the arrow keys to turn it."
+            ></canvas>
           </figure>
           <figure>
             <figcaption>What the model sees</figcaption>
-            <canvas id="model" width="88" height="88" aria-hidden="true"></canvas>
+            <canvas
+              id="model"
+              width="88"
+              height="88"
+              aria-hidden="true"
+            ></canvas>
           </figure>
         </aside>
       </section>
+      <dl class="readings" aria-label="Live estimates">
+        <div>
+          <dt>Chin drop</dt>
+          <dd id="chin">–</dd>
+        </div>
+        <div>
+          <dt>Lip advance</dt>
+          <dd id="forward">–</dd>
+        </div>
+        <div>
+          <dt>Lip height</dt>
+          <dd id="lipHeight">–</dd>
+        </div>
+        <div>
+          <dt>Philtrum</dt>
+          <dd id="philtrum">–</dd>
+        </div>
+        <div>
+          <dt>Eyes to lens</dt>
+          <dd id="depth">–</dd>
+        </div>
+        <div>
+          <dt>Jaw score</dt>
+          <dd id="jawOpen">–</dd>
+        </div>
+        <div>
+          <dt>Pucker score</dt>
+          <dd id="mouthPucker">–</dd>
+        </div>
+      </dl>
       <div class="controls">
         <button id="toggle">Stop camera</button>
         <figure class="motion">
           <figcaption><span>Opening</span> <span>Width</span></figcaption>
-          <canvas id="trace" width="900" height="88" aria-hidden="true"></canvas>
+          <canvas
+            id="trace"
+            width="900"
+            height="88"
+            aria-hidden="true"
+          ></canvas>
         </figure>
         <div class="switches">
-          <label><input type="checkbox" id="lines" checked /> Lip outline</label>
-          <label><input type="checkbox" id="guides" checked /> Face guides</label>
+          <label
+            ><input type="checkbox" id="lines" checked /> Lip outline</label
+          >
+          <label
+            ><input type="checkbox" id="guides" checked /> Face guides</label
+          >
         </div>
       </div>
       <article>
@@ -106,7 +247,12 @@
       <div id="fix" role="dialog" aria-label="Fix this word" hidden>
         <div id="fixOptions"></div>
         <form>
-          <input aria-label="Type the word" placeholder="Type the word" maxlength="40" autocomplete="off" />
+          <input
+            aria-label="Type the word"
+            placeholder="Type the word"
+            maxlength="40"
+            autocomplete="off"
+          />
           <button>Use</button>
         </form>
         <button id="fixRemove" type="button">Remove word</button>

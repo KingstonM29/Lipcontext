@@ -144,8 +144,7 @@ reader.onmessage = ({ data }) => {
     );
     if (job.final) {
       if (!text && active) say("No words detected. Try facing the light.");
-      else if (active)
-        say("Grey text is provisional. Pause to finish a line.");
+      else if (active) say("Grey text is provisional. Pause to finish a line.");
     }
   }
   send();
@@ -174,12 +173,14 @@ function tick(id) {
     try {
       const t = performance.now();
       const time = meta.mediaTime * 1000;
-      const face = tracker.detectForVideo(video, t).faceLandmarks[0];
+      const result = tracker.detectForVideo(video, t);
+      const face = result.faceLandmarks[0];
       const frame = face && crop(video, face, time);
       recent.push({ time });
       while (time - recent[0].time > 1500) recent.shift();
       const fps = recent.length > 10 ? Math.round(rate(recent)) : null;
-      view.update(face, frame, time, fps, {
+      const calibrating = view.update(face, frame, time, fps, {
+        expressions: result.faceBlendshapes?.[0]?.categories,
         video,
         outline: $("lines").checked,
         guides: $("guides").checked,
@@ -190,7 +191,11 @@ function tick(id) {
         crop = makeCropper();
         lastSeen = 0;
       }
-      if (!frame) state("Find your face");
+      if (calibrating) {
+        if (segment.active) flush();
+        else segment.finish();
+        state("Calibrating…");
+      } else if (!frame) state("Find your face");
       else {
         lastSeen = time;
         if (ready) {
@@ -215,7 +220,7 @@ function tick(id) {
 async function checkTracker() {
   if (!video.requestVideoFrameCallback)
     throw Error("Camera frame callbacks unavailable");
-  const check = await createTracker();
+  const check = await createTracker(true);
   const canvas = document.createElement("canvas");
   canvas.getContext("2d").fillRect(0, 0, 300, 150);
   check.detectForVideo(canvas, performance.now());
@@ -245,7 +250,7 @@ async function start() {
     await video.play();
     if (id !== session) return;
     state("Loading tracker…");
-    tracker ??= await createTracker();
+    tracker ??= await createTracker(true);
     if (id !== session) return;
     // Twice the camera size keeps the guides sharp when the face is enlarged.
     ctx.canvas.width = video.videoWidth * 2;

@@ -8,7 +8,7 @@ const photo = $("photo").getContext("2d"),
   loupe = $("loupe").getContext("2d");
 const say = (text) => ($("message").textContent = text);
 const AIM =
-  "Hold the back of a bank card flat on your forehead, long side level. Sit at arm's length and look straight at the camera.";
+  "Hold a blank 85.6 mm wide card flat against your forehead with its long side level. Sit at arm's length and look straight at the camera.";
 // Card edges in camera pixels, keyed by the side they appear on screen.
 let tracker,
   face,

@@ -466,3 +466,152 @@ video {
   color: var(--muted);
   background: none;
 }
+
+#calibration,
+.readings {
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 13px;
+}
+#calibration {
+  margin-bottom: 12px;
+}
+#calibration summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+#calStatus {
+  margin-left: 10px;
+  font-weight: 400;
+}
+#calibration p {
+  color: #cacacf;
+  margin-bottom: 0;
+  max-width: 88ch;
+}
+#calForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-top: 14px;
+}
+#calForm label {
+  display: grid;
+  gap: 4px;
+}
+#calForm input {
+  margin: 0;
+  width: 172px;
+  height: 34px;
+  border-radius: 8px;
+  background: #111;
+  border: 1px solid #505055;
+  color: white;
+  padding: 6px;
+}
+#capture {
+  background: #ececf0;
+  color: #161619;
+}
+#capture:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(106px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.readings div {
+  display: block;
+  padding: 0;
+}
+.readings dd {
+  font-size: 16px;
+  margin-top: 2px;
+}
+.dictating .readings,
+.dictating #calibration {
+  display: none;
+}
+@media (max-width: 900px) {
+  .work .panel {
+    display: block;
+    grid-row: 2;
+  }
+  .panel h2:first-child,
+  .panel #shapes {
+    display: none;
+  }
+  .panel dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin: 4px 0;
+  }
+  .panel dl div {
+    gap: 8px;
+  }
+  .dictating .work .panel {
+    display: none;
+  }
+}
+#calibration [hidden],
+#calCoach[hidden] {
+  display: none;
+}
+#calCoach {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(340px, 92%);
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #111e;
+  pointer-events: none;
+}
+#calCoach strong {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+#calProgress {
+  width: 100%;
+  height: 7px;
+  accent-color: white;
+}
+.calHelp,
+#calRange,
+#verifyForm {
+  margin-top: 12px;
+}
+#verifyForm,
+#verifyForm label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#verifyForm input {
+  width: 150px;
+  height: 32px;
+  background: #111;
+  color: white;
+  border: 1px solid #505055;
+  border-radius: 8px;
+  padding: 6px;
+}
+#verification {
+  color: #ddd;
+}
+#calRange {
+  font-variant-numeric: tabular-nums;
+}
+#rangeCal {
+  background: #e6e6eb;
+  color: #121214;
+}

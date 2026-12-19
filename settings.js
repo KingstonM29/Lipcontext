@@ -21,3 +21,21 @@ export async function saveEyeMm(eyeMm) {
   if (bridge) await bridge.postMessage({ kind: "set", eyeMm });
   else localStorage.setItem(KEY, String(eyeMm));
 }
+
+// Saved phrases are personal, so they stay on this Mac and out of the repo.
+const PHRASES = "lipcontext-phrases";
+export async function loadPhrases() {
+  try {
+    const list = bridge
+      ? await bridge.postMessage({ kind: "getPhrases" })
+      : JSON.parse(localStorage.getItem(PHRASES) ?? "[]");
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    console.warn("Phrases unavailable", e);
+    return [];
+  }
+}
+export async function savePhrases(phrases) {
+  if (bridge) await bridge.postMessage({ kind: "setPhrases", phrases });
+  else localStorage.setItem(PHRASES, JSON.stringify(phrases));
+}

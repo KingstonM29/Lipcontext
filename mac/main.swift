@@ -2,8 +2,8 @@ import Cocoa
 import WebKit
 import ApplicationServices
 
-final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
-    var window:NSWindow!
+final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
+    var window:Window!
     var web:WKWebView!
     var server:LocalAssets!
     var origin:URL!
@@ -17,6 +17,10 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
     private var permission:Timer?
     private var cameraOn=false
     private var small=false
+    private var menuBar:MenuBar!
+    private var watching:NSKeyValueObservation?
+    private var previous:NSRunningApplication?
+    var capturing:Bool {web.cameraCaptureState == .active}
     var enabled=false
     var full=NSRect.zero
     func applicationDidFinishLaunching(_ notification:Notification){
@@ -24,6 +28,7 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         let item=NSMenuItem()
         menu.addItem(item)
         let actions=NSMenu()
+        actions.addItem(withTitle:"Close Window",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
         actions.addItem(withTitle:"Quit Lipcontext",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         item.submenu=actions
         NSApp.mainMenu=menu
@@ -46,11 +51,12 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         web.navigationDelegate=self
         web.underPageBackgroundColor = .black
         let screen=NSScreen.main?.visibleFrame ?? NSRect(x:0,y:0,width:900,height:800)
-        window=NSWindow(contentRect:NSRect(x:0,y:0,width:min(1180,screen.width-40),height:min(860,screen.height-55)),
+        window=Window(contentRect:NSRect(x:0,y:0,width:min(1180,screen.width-40),height:min(860,screen.height-55)),
                         styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
         window.title="Lipcontext"
         window.center()
         window.isReleasedWhenClosed=false
+        window.delegate=self
         window.appearance=NSAppearance(named:.darkAqua)
         let content=window.contentView!
         status.font = .systemFont(ofSize:12)
@@ -77,6 +83,16 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         window.minSize=NSSize(width:390,height:320)
         window.makeKeyAndOrderFront(nil)
         if !checking {NSApp.activate(ignoringOtherApps:true)}
+        // WebKit suspends a covered window, which would stall the check.
+        else {window.level = .floating;window.orderFrontRegardless()}
+        menuBar=MenuBar(self)
+        watching=web.observe(\.cameraCaptureState){[weak self] _,_ in
+            DispatchQueue.main.async {guard let self else {return};self.menuBar.show(on:self.capturing)}
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName:NSWorkspace.didActivateApplicationNotification,object:nil,queue:.main){[weak self] note in
+            guard let app=note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,app != .current else {return}
+            self?.previous=app
+        }
         do {
             server=try LocalAssets(root:Bundle.main.resourceURL!.appendingPathComponent("web"))
             server.start { url in
@@ -86,11 +102,41 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
             }
         } catch {status.stringValue=error.localizedDescription}
     }
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {false}
+    // Closing the window keeps the camera and typing running. The menu bar icon
+    // or the Dock brings it back, and Quit ends the app.
+    func windowShouldClose(_ sender:NSWindow)->Bool {
+        shrink(true)
+        window.tucked=true
+        window.level = .statusBar
+        window.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary,.stationary,.ignoresCycle]
+        window.orderFrontRegardless()
+        if NSApp.isActive,let previous,!previous.isTerminated {
+            NSApp.yieldActivation(to:previous)
+            previous.activate(from:.current)
+        }
+        return false
+    }
+    @objc func show(){
+        window.tucked=false
+        shrink(false)
+        if window.isMiniaturized {window.deminiaturize(nil)}
+        NSApp.activate(ignoringOtherApps:true)
+        window.makeKeyAndOrderFront(nil)
+    }
+    func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows:Bool)->Bool {
+        if window.tucked || window.isMiniaturized {show();return false}
+        return true
+    }
+    @objc func toggleCamera(){
+        if web.url == origin {web.evaluateJavaScript("document.getElementById('toggle').click()")}
+        else if capturing {web.setCameraCaptureState(.none)}
+        else {web.load(URLRequest(url:origin))}
+    }
     // WebKit pauses a covered window, which would stop the camera. Keep a small
     // panel on top while another app is in use.
     func shrink(_ on:Bool){
-        guard on != small else {return}
+        guard on != small,!window.tucked else {return}
         small=on
         if on {
             full=window.frame
@@ -150,11 +196,37 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
     }
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
         guard let url=action.request.url, url.scheme=="http",url.host=="127.0.0.1",url.port==origin?.port,
-              ["/","/lab.html","/practice.html","/calibrate.html"].contains(url.path),action.targetFrame?.isMainFrame==true
+              ["/","/lab.html","/practice.html","/calibrate.html","/phrases.html"].contains(url.path),action.targetFrame?.isMainFrame==true
         else {decisionHandler(.cancel);return}
         pause()
         button.isEnabled=false
         decisionHandler(.allow)
+    }
+    // A closed window must keep drawing, or the camera would stop.
+    func checkClosing(){
+        let frame=window.frame
+        show() // Opening an open window changes nothing.
+        window.performClose(nil)
+        DispatchQueue.main.asyncAfter(deadline:.now()+2){
+            let script="""
+            let frames=0;const next=()=>{frames++;requestAnimationFrame(next)};next();
+            await new Promise(done=>setTimeout(done,2000));return document.hidden ? 0 : frames
+            """
+            self.web.callAsyncJavaScript(script,arguments:[:],in:nil,in:.page){ result in
+                guard self.window.tucked,case .success(let value)=result,let frames=value as? Int,frames>30 else {
+                    print("Background check failed: \(result)")
+                    exit(1)
+                }
+                self.show()
+                guard !self.window.tucked,self.window.alphaValue==1,self.window.frame==frame else {
+                    print("The closed window did not come back.")
+                    exit(1)
+                }
+                print("Keeps running with the window closed (\(frames/2) frames a second).")
+                self.window.level = .floating
+                self.checkPracticePage()
+            }
+        }
     }
     // Saves through the real page and message channel, into a temporary folder.
     func checkPracticePage(){
@@ -166,7 +238,7 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         }
         web.callAsyncJavaScript(SettingsBridge.checkScript,arguments:[:],in:nil,in:.page){ result in
             guard case .success(let value)=result,value as? String == "passed" else {finish("calibration: \(result)");return}
-            print("Calibration storage passed.")
+            print("Calibration and phrase storage passed.")
         }
         web.callAsyncJavaScript(PracticeStore.blockedScript,arguments:[:],in:nil,in:.page){ result in
             guard case .success(let value)=result,value as? String == "blocked" else {finish("live page was not blocked");return}
@@ -216,7 +288,7 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
                 exit(1)
             }
             print("Practice storage passed in a temporary folder.")
-            checkPracticePage()
+            checkClosing()
             return
         }
         if checking && kind != "begin" && kind != "finish" { return }

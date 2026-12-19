@@ -1,67 +1,90 @@
-// Draws mac/AppIcon.icns. Run: swift tools/icon.swift
+// Draws mac/AppIcon.icns and the menu bar images. Run: swift tools/icon.swift
 import Cocoa
 
-func color(_ hex: Int) -> CGColor {
-    CGColor(srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
+// Each entry is a point, or two control points and an end point.
+func path(_ steps: [[CGFloat]]) -> CGPath {
+    let path = CGMutablePath()
+    for p in steps {
+        if path.isEmpty { path.move(to: CGPoint(x: p[0], y: p[1])) }
+        else if p.count == 2 { path.addLine(to: CGPoint(x: p[0], y: p[1])) }
+        else { path.addCurve(to: CGPoint(x: p[4], y: p[5]), control1: CGPoint(x: p[0], y: p[1]), control2: CGPoint(x: p[2], y: p[3])) }
+    }
+    return path
 }
-// The same colors as the guides in live.css.
-let eyes = color(0xc9a7ff), width = color(0x6fcbff), height = color(0xffc857),
-    face = color(0xff9580), lips = color(0x63f0a8)
+// A face in profile, from the forehead to the neck.
+let face = path([
+    [620, 60], [614, 226, 560, 286, 556, 344], [553, 388, 520, 424, 482, 470],
+    [464, 492, 466, 512, 490, 518], [514, 524, 532, 530, 532, 548],
+    [532, 566, 508, 572, 506, 592], [504, 612, 528, 614, 540, 626],
+    [528, 638, 506, 642, 508, 664], [510, 684, 534, 688, 534, 708],
+    [534, 730, 522, 746, 534, 770], [550, 800, 606, 800, 664, 786],
+    [676, 826, 712, 872, 790, 900],
+])
+// One finger raised to the lips, with the others curled beside it.
+let finger: [[CGFloat]] = [[448, 960], [448, 586], [448, 530, 368, 530, 368, 586]]
+let hand = path(finger + [[368, 752], [368, 700], [368, 652, 300, 652, 300, 704], [300, 752], [300, 704],
+                          [300, 660, 232, 664, 232, 716], [232, 960]])
+let solidHand = path(finger + [[368, 690], [280, 690], [236, 690, 210, 716, 210, 760], [210, 960]])
 
 func draw(_ size: Int) -> Data {
     let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1), black = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
     c.scaleBy(x: CGFloat(size) / 1024, y: CGFloat(size) / 1024)
     c.translateBy(x: 0, y: 1024)
     c.scaleBy(x: 1, y: -1)
     c.addPath(CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 186, cornerHeight: 186, transform: nil))
-    c.setFillColor(color(0xffffff))
+    // macOS darkens white tiles in its dark icon style, which would hide the lines.
+    c.setFillColor(black)
     c.fillPath()
-    c.setFillColor(color(0x000000))
-    c.fillEllipse(in: CGRect(x: 162, y: 162, width: 700, height: 700))
+    let small = size <= 64 // Thin lines blur at this size, so use fewer and thicker ones.
+    let circle = CGRect(x: 177, y: 177, width: 670, height: 670)
+    c.setStrokeColor(white)
+    c.setLineWidth(small ? 46 : 30)
+    c.strokeEllipse(in: circle)
+    c.addEllipse(in: circle)
+    c.clip()
+    c.translateBy(x: 0, y: -44)
     c.setLineCap(.round)
-    func line(_ a: (CGFloat, CGFloat), _ b: (CGFloat, CGFloat), _ color: CGColor, _ w: CGFloat, dash: [CGFloat] = []) {
-        c.setStrokeColor(color)
-        c.setLineWidth(w)
-        c.setLineDash(phase: 0, lengths: dash)
-        c.move(to: CGPoint(x: a.0, y: a.1))
-        c.addLine(to: CGPoint(x: b.0, y: b.1))
-        c.strokePath()
-        c.setLineDash(phase: 0, lengths: [])
-    }
-    func dot(_ x: CGFloat, _ y: CGFloat, _ color: CGColor, _ r: CGFloat) {
-        c.setFillColor(color)
-        c.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
-    }
-    let small = size <= 64 // Keep only the lines that survive at this size.
-    if !small {
-        for x in [CGFloat(256), 768] { line((512, 412), (x, 412), eyes, 12, dash: [26, 26]) }
-        line((512, 232), (512, 520), eyes, 12, dash: [26, 26])
-        for s in [CGFloat(-1), 1] {
-            line((512 + s * 296, 530), (512 + s * 226, 530), face, 16)
-            dot(512 + s * 296, 530, face, 17)
-        }
-        line((512, 542), (512, 606), height, 18)
-        dot(512, 800, face, 17)
-    }
-    for x in [CGFloat(392), 632] { dot(x, 412, eyes, small ? 50 : 32) }
-    let mouth = CGMutablePath()
-    mouth.move(to: CGPoint(x: 342, y: 672))
-    mouth.addCurve(to: CGPoint(x: 512, y: 622), control1: CGPoint(x: 400, y: 632), control2: CGPoint(x: 466, y: 590))
-    mouth.addCurve(to: CGPoint(x: 682, y: 672), control1: CGPoint(x: 558, y: 590), control2: CGPoint(x: 624, y: 632))
-    mouth.addCurve(to: CGPoint(x: 342, y: 672), control1: CGPoint(x: 610, y: 786), control2: CGPoint(x: 414, y: 786))
-    c.addPath(mouth)
-    c.setStrokeColor(lips)
-    c.setLineWidth(small ? 46 : 24)
     c.setLineJoin(.round)
+    c.addPath(face)
     c.strokePath()
-    if !small {
-        line((342, 672), (682, 672), width, 16)
-        for x in [CGFloat(342), 682] { dot(x, 672, width, 21) }
-    }
+    c.setFillColor(white)
+    c.addPath(small ? solidHand : hand)
+    if small { c.fillPath() } else { c.strokePath() }
     return NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!
 }
+
+// 18 points at 2x. A filled circle when the camera is on, an outline when it is off.
+func menu(on: Bool) -> Data {
+    let c = CGContext(data: nil, width: 36, height: 36, bitsPerComponent: 8, bytesPerRow: 0,
+                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let black = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+    c.translateBy(x: 0, y: 36)
+    c.scaleBy(x: 36.0 / 720, y: -36.0 / 720)
+    c.translateBy(x: -152, y: -152)
+    let circle = CGRect(x: 187, y: 187, width: 650, height: 650)
+    c.setFillColor(black)
+    c.setStrokeColor(black)
+    c.setLineWidth(50)
+    if on { c.fillEllipse(in: circle) }
+    c.strokeEllipse(in: circle)
+    c.addEllipse(in: circle)
+    c.clip()
+    c.translateBy(x: 0, y: -44)
+    if on { c.setBlendMode(.clear) }
+    c.setLineCap(.round)
+    c.setLineJoin(.round)
+    c.addPath(face)
+    c.strokePath()
+    c.addPath(solidHand)
+    c.fillPath()
+    return NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!
+}
+try menu(on: true).write(to: URL(fileURLWithPath: "mac/MenuOn.png"))
+try menu(on: false).write(to: URL(fileURLWithPath: "mac/MenuOff.png"))
 
 let set = FileManager.default.temporaryDirectory.appendingPathComponent("Lipcontext.iconset")
 try? FileManager.default.removeItem(at: set)

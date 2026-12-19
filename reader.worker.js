@@ -6,12 +6,14 @@ import {
   loadSentence,
   showFeatures,
 } from "./sentence-model.js";
+import { asCaption, findPhrase, makeBook } from "./phrasebook.js";
 import { decode, PIXELS, SIDE } from "./speech.js";
 ort.env.wasm.wasmPaths = self.location.origin + "/wasm/";
 ort.env.wasm.numThreads = self.crossOriginIsolated
   ? Math.min(3, navigator.hardwareConcurrency || 1)
   : 1;
 let session, tokens, sentence;
+let book = [];
 async function load(path) {
   const reply = await fetch("/models/" + path);
   if (!reply.ok) throw Error("Missing " + path);
@@ -39,6 +41,10 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ ready: true, sentence: !!sentence });
       return;
     }
+    if (data.phrases) {
+      book = makeBook(data.phrases, tokens);
+      return;
+    }
     const { pixels } = data;
     const start = performance.now();
     const values = Float32Array.from(pixels, (v) => (v / 255 - 0.421) / 0.165);
@@ -62,6 +68,11 @@ self.onmessage = async ({ data }) => {
       );
     else if (data.context && result.text)
       result.slots = alternatives(result.text, beamSearch(visual, tokens));
+    if (data.final && book.length && result.text && !data.check) {
+      const [free] = beamSearch(visual, tokens, 40);
+      const phrase = findPhrase(visual, tokens.length, book, free.score);
+      if (phrase) result = asCaption(phrase, result);
+    }
     for (const tensor of [video, log_probs, features]) tensor.dispose();
     self.postMessage({
       ...result,

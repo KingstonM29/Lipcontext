@@ -67,3 +67,15 @@ footer {
 #count {
   font-variant-numeric: tabular-nums;
 }
+#list {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 14px;
+  font: 17px/1.6 system-ui;
+  color: inherit;
+  background: #131313;
+  border: 1px solid #4c4c4c;
+  border-radius: 14px;
+  resize: vertical;
+}

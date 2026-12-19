@@ -4,7 +4,7 @@ import { makeFixer } from "./fix.js";
 import { makeCropper } from "./mouth.js";
 import { rate } from "./practice-take.js";
 import { frameTime, Segmenter, resample } from "./speech.js";
-import { loadEyeMm } from "./settings.js";
+import { loadEyeMm, loadPhrases } from "./settings.js";
 import { createTracker, MESH_EDGES } from "./tracker.js";
 import { makeView } from "./view.js";
 
@@ -96,6 +96,7 @@ reader.onmessage = ({ data }) => {
   }
   if (data.ready) {
     ready = true;
+    loadPhrases().then((phrases) => reader.postMessage({ phrases }));
     if (window.lipcontextCheck) {
       if (!data.sentence) {
         fail("Sentence reader unavailable. Run npm run models.");

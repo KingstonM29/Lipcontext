@@ -1,7 +1,7 @@
 import Foundation
 import WebKit
 
-// One number: millimetres between the eyes, measured with a card.
+// The millimetres between the eyes, measured with a card, and saved phrases.
 final class SettingsBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let origin: () -> URL?
     private let defaults: UserDefaults
@@ -13,7 +13,8 @@ final class SettingsBridge: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         guard message.frameInfo.isMainFrame, let origin = origin(),
-              [origin, origin.appendingPathComponent("calibrate.html")].contains(message.frameInfo.request.url),
+              [origin, origin.appendingPathComponent("calibrate.html"),
+               origin.appendingPathComponent("phrases.html")].contains(message.frameInfo.request.url),
               let data = message.body as? [String: Any], let kind = data["kind"] as? String
         else { replyHandler(nil, "Calibration is not available here."); return }
         switch kind {
@@ -23,6 +24,13 @@ final class SettingsBridge: NSObject, WKScriptMessageHandlerWithReply {
             else { replyHandler(nil, "That measurement is out of range."); return }
             defaults.set(mm, forKey: key)
             replyHandler(true, nil)
+        case "getPhrases": replyHandler(defaults.stringArray(forKey: "phrases") ?? [], nil)
+        case "setPhrases":
+            guard let list = data["phrases"] as? [String], list.count <= 200,
+                  list.allSatisfy({ !$0.isEmpty && $0.utf16.count <= 120 })
+            else { replyHandler(nil, "That list is too long."); return }
+            defaults.set(list, forKey: "phrases")
+            replyHandler(true, nil)
         default: replyHandler(nil, "Unknown settings request.")
         }
     }
@@ -31,6 +39,10 @@ final class SettingsBridge: NSObject, WKScriptMessageHandlerWithReply {
         if (await ask({kind:"get"})) return "settings were not empty";
         try { await ask({kind:"set", eyeMm:200}); return "bad size was accepted" } catch {}
         await ask({kind:"set", eyeMm:62.5});
-        return (await ask({kind:"get"})) === 62.5 ? "passed" : "size was not saved";
+        if ((await ask({kind:"get"})) !== 62.5) return "size was not saved";
+        if ((await ask({kind:"getPhrases"})).length) return "phrases were not empty";
+        try { await ask({kind:"setPhrases", phrases:["a".repeat(121)]}); return "long phrase was accepted" } catch {}
+        await ask({kind:"setPhrases", phrases:["Call me!"]});
+        return (await ask({kind:"getPhrases"}))[0] === "Call me!" ? "passed" : "phrases were not saved";
         """
 }

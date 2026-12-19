@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lipcontext · Your phrases</title>
+    <link rel="stylesheet" href="/live.css" />
+    <link rel="stylesheet" href="/practice.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>Your phrases</strong>
+        <a href="/">← Live captions</a>
+      </header>
+      <p>
+        Add sentences you say often, one per line. When you mouth one, Lipcontext
+        checks this list first. Longer sentences are easier to tell apart.
+      </p>
+      <textarea
+        id="list"
+        rows="14"
+        spellcheck="true"
+        aria-label="Your phrases, one per line"
+        placeholder="I’ll call you after work."
+        disabled
+      ></textarea>
+      <div class="controls">
+        <button id="save" class="primary" disabled>Save</button>
+        <button id="common" disabled>Add 20 common phrases</button>
+      </div>
+      <p id="message" role="status">Loading…</p>
+      <footer class="row"><span>Saved only on this Mac.</span></footer>
+    </main>
+    <script type="module" src="/phrases-page.js"></script>
+  </body>
+</html>

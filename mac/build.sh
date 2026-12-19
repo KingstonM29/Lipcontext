@@ -12,7 +12,7 @@ if [ ! -x "$binary" ] || [ "$stamp" != "$(cat .build/native.sha 2>/dev/null || t
   echo "$stamp" > .build/native.sha
 fi
 mkdir -p "$app/Contents/Resources/web"
-cp mac/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+cp mac/AppIcon.icns mac/MenuOn.png mac/MenuOff.png "$app/Contents/Resources/"
 rsync -a --delete dist/ "$app/Contents/Resources/web/"
 codesign --force --sign - "$app"
 codesign --verify "$app"

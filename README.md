@@ -25,15 +25,18 @@ The last command installs the app in **Applications**. Open it from there next t
 
 1. Allow **Camera** for Lipcontext. Face the camera in good lighting and wait for **Ready**. Expand **Face calibration**, capture your rest pose, then select **Calibrate movements** and follow the prompts. For millimeter estimates, first use **Calibrate with a card** with a blank 85.6 mm wide card or enter your measured pupil distance. For camera distance, enter a measured starting distance and check it against a second distance. See the [measurement guide](docs/calibration.md) for the lines, math and limitations.
 2. Mouth a short phrase naturally. Try “I would love to hear from you.” Pause with your mouth still for about a second between phrases.
-3. Grey text is a draft. White lines are completed guesses. **Copy** includes any visible draft. **Clear** also discards pending results. **Stop camera** releases the camera and stops system typing.
+3. Grey text is a draft. White lines are completed guesses. **Copy** includes any visible draft. **Clear** also discards pending results. **Stop camera** releases the camera and stops system typing. Closing the window does not. Lipcontext keeps running with its icon at the top right of the screen.
 4. To help tune Lipcontext to you, open **Practice** in the Mac app. It shows 100 short phrases. Press Space, mouth the phrase, press Space again, then Return to keep it. You can stop anytime and pick up where you left off.
-5. For the original single-word experiment, open **Word lab**. Its text demo compares bat, pat and mat using the surrounding sentence.
+5. Open **Your phrases** and add sentences you say often, one per line. When you mouth one, the app checks this list before guessing freely. It uses a saved sentence only when your lips fit it nearly as well as the best free reading and clearly better than the others. The list stays on this Mac.
+6. For the original single-word experiment, open **Word lab**. Its text demo compares bat, pat and mat using the surrounding sentence.
 
 ### Type in another Mac app
 
 Typing starts off. Click **Type at cursor** and enable **Lipcontext** in **System Settings → Privacy & Security → Accessibility**. This is a broad macOS permission. Only enable it for a build you trust. Typing starts once the permission is on. If macOS asks you to reopen the app, do so, then click **Type at cursor** again.
 
-Keep the small floating window visible. While the camera is on, the window also shrinks to this panel when you switch apps. Click Lipcontext in the Dock to enlarge it. Click an empty text area in a new Notes note and mouth one sentence. Leave the insertion point there through the pause and context check. The app inserts finished text, including bullet line breaks, using the macOS Accessibility selected-text API. It never presses Return, sends messages, or uses the clipboard for dictation. Test in a blank note before using a Messages draft. Review predictions before sending.
+While the camera is on, the window shrinks to a small floating panel when you switch apps. Click Lipcontext in the Dock to enlarge it. To hide the window completely, close it. The menu bar icon at the top right is a filled circle while the camera is on and an outline while it is off. Click it to open the window, start or stop the camera or typing, or quit.
+
+Click an empty text area in a new Notes note and mouth one sentence. Leave the insertion point there through the pause and context check. The app inserts finished text, including bullet line breaks, using the macOS Accessibility selected-text API. It never presses Return, sends messages, or uses the clipboard for dictation. Test in a blank note before using a Messages draft. Review predictions before sending.
 
 Click **Stop typing** to return to captions only. Typing skips standard secure controls, nonempty selections and changed fields or insertion positions. Some apps and custom editors do not expose writable selected text. Use Copy for those. Rebuilding the locally signed app can require reauthorizing Accessibility. The Chrome fallback, `./Start.command --browser`, only supports captions.
 
@@ -71,7 +74,7 @@ What I need
 
 ## Privacy and model terms
 
-Setup fetches assets from Google, Hugging Face and npm. The app runs inference locally, without uploading camera frames or transcripts. Live video crops and Word lab examples stay in memory. Practice is the exception: each clip you keep is saved on this Mac in `~/Library/Application Support/Lipcontext/practice`. A clip holds small grayscale pictures of your mouth, the phrase and the frame times, with no sound or full-face video. **Delete all** on the Practice page removes them. Copying text puts it on your system clipboard.
+Setup fetches assets from Google, Hugging Face and npm. The app runs inference locally, without uploading camera frames or transcripts. Live video crops and Word lab examples stay in memory. Practice is the exception: each clip you keep is saved on this Mac in `~/Library/Application Support/Lipcontext/practice`. A clip holds small grayscale pictures of your mouth, the phrase and the frame times, with no sound or full-face video. **Delete all** on the Practice page removes them. Your phrases are saved in this Mac's app settings. Copying text puts it on your system clipboard.
 
 The [quantized Auto-AVSR checkpoint and vocabulary](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx) by eschmechel are derived from the LRS3 visual model by Ma et al. The model publisher specifies **research and non-commercial use only**. See the linked model card before use. The punctuation weights use the [quantized ONNX conversion](https://huggingface.co/olegphenomenon/bert-restore-punctuation-onnx). The sentence decoder and language model weights come from the same research checkpoint, so treat them as non-commercial too. Model weights are downloaded separately and excluded from Git.
 

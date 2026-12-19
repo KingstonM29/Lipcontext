@@ -43,19 +43,25 @@ export function captions(toggle, status, final, draft, paper, fixer) {
     const kept = shown.map((_, i) => i).filter((i) => line.fixes.get(i) !== "");
     if (!kept.length) return;
     // A typed fix can hold spaces. Keep it as one word while formatting.
-    const words = formatWords(
-      kept
-        .map((i) => (line.fixes.get(i) ?? shown[i]).replaceAll(" ", "\u00a0"))
-        .join(" "),
-      toggle.checked ? kept.map((i) => line.tags[i]) : [],
-      line.final,
-    );
+    const saved = line.phrase?.split(" ");
+    const words = saved
+      ? kept.map((i) => line.fixes.get(i) ?? saved[i])
+      : formatWords(
+          kept
+            .map((i) =>
+              (line.fixes.get(i) ?? shown[i]).replaceAll(" ", "\u00a0"),
+            )
+            .join(" "),
+          toggle.checked ? kept.map((i) => line.tags[i]) : [],
+          line.final,
+        );
     kept.forEach((i, at) => {
       if (at) line.node.append(" ");
       const doubted = notes[i] && !line.fixes.has(i);
       const node = document.createElement(doubted ? "mark" : "span");
       node.textContent = words[at].replaceAll("\u00a0", " ");
       if (doubted) node.title = notes[i];
+      else if (saved) node.title = "From your phrases";
       if (line.final) {
         node.className = "word";
         if (doubted) {
@@ -188,7 +194,8 @@ export function captions(toggle, status, final, draft, paper, fixer) {
           choices: data.choices || [],
           tags: [],
           fixes: new Map(),
-          note: note(data.text, listing),
+          phrase: data.phrase,
+          note: data.phrase && !listing ? null : note(data.text, listing),
           history: lines
             .slice(-2)
             .filter((l) => !l.note && l.text !== data.text)
@@ -204,7 +211,7 @@ export function captions(toggle, status, final, draft, paper, fixer) {
           draft.append(node);
         }
         display(line);
-        if (toggle.checked && !line.note) {
+        if (toggle.checked && !line.note && !line.phrase) {
           // Drop old pending work on slow devices, retaining visual captions.
           if (queue.length >= 3) complete(queue.shift().line);
           queue.push({ line, valid: true });

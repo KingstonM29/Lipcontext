@@ -20,6 +20,7 @@ export default defineConfig({
         lab: "lab.html",
         practice: "practice.html",
         calibrate: "calibrate.html",
+        phrases: "phrases.html",
       },
     },
   },

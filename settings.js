@@ -39,3 +39,18 @@ export async function savePhrases(phrases) {
   if (bridge) await bridge.postMessage({ kind: "setPhrases", phrases });
   else localStorage.setItem(PHRASES, JSON.stringify(phrases));
 }
+
+// Use the Mac settings bridge across changes to the app's loopback port.
+export async function loadProfile(name) {
+  const value = bridge
+    ? await bridge.postMessage({ kind: "readProfile", name })
+    : localStorage.getItem("lipcontext-" + name);
+  return value ? JSON.parse(value) : null;
+}
+
+export async function saveProfile(name, profile) {
+  const value = profile == null ? "" : JSON.stringify(profile);
+  if (bridge) await bridge.postMessage({ kind: "writeProfile", name, value });
+  else if (value) localStorage.setItem("lipcontext-" + name, value);
+  else localStorage.removeItem("lipcontext-" + name);
+}

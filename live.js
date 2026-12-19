@@ -1,4 +1,5 @@
 import { dictation, post } from "./dictation.js";
+import { learningPanel } from "./learning.js";
 import { captions } from "./captions.js";
 import { makeFixer } from "./fix.js";
 import { makeCropper } from "./mouth.js";
@@ -11,6 +12,12 @@ import { makeView } from "./view.js";
 const typing = dictation(post);
 let phrase;
 const $ = (id) => document.getElementById(id);
+const learning = learningPanel(
+  $("learn"),
+  $("learnState"),
+  $("forget"),
+  $("context"),
+);
 const transcript = captions(
   $("context"),
   $("contextState"),
@@ -18,6 +25,7 @@ const transcript = captions(
   $("draft"),
   $("paper"),
   makeFixer($("fix")),
+  learning,
 );
 const video = document.querySelector("video");
 const ctx = $("overlay").getContext("2d");
@@ -47,6 +55,7 @@ function send() {
   reader.postMessage(
     {
       pixels: current.pixels,
+      motion: current.motion,
       final: current.final,
       context: $("context").checked,
     },
@@ -65,8 +74,10 @@ function submit(job) {
     say("Decoder fell behind. Camera stopped. Try shorter phrases.");
     return;
   }
+  const motion = job.final && learning.enabled ? [] : undefined;
   queue.push({
-    pixels: resample(job.frames),
+    pixels: resample(job.frames, motion),
+    motion,
     version,
     final: job.final,
     phrase,

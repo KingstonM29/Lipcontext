@@ -107,6 +107,7 @@ export async function loadSentence(ort, load, options) {
         ...settings,
       });
       return found.map((path) => ({
+        ids: path.ids,
         score: path.score,
         words: words(path, tokens),
       }));

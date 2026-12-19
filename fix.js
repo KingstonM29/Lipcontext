@@ -30,7 +30,10 @@ export function makeFixer(box) {
   addEventListener("resize", () => close());
   return {
     close,
-    open(anchor, words, done) {
+    open(anchor, words, done, confirmedWord) {
+      const confirm = box.querySelector("#fixConfirm");
+      confirm.hidden = !confirmedWord;
+      confirm.onclick = () => use(confirmedWord);
       options.replaceChildren(
         ...words.map((word) => {
           const button = document.createElement("button");

@@ -642,3 +642,20 @@ body.dictating main {
   background: #e8e8e8;
   color: #131313;
 }
+
+.learning {
+  margin-top: 8px;
+  gap: 6px 12px;
+}
+#forget,
+#fixConfirm {
+  font-size: 13px;
+  padding: 6px 9px;
+}
+#fixConfirm {
+  margin: 8px 8px 0 0;
+}
+#forget[hidden],
+#fixConfirm[hidden] {
+  display: none;
+}

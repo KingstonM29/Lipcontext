@@ -1,11 +1,14 @@
 import {
   geometry,
+  restoreCalibration,
+  movement,
   issue,
   fit,
   calibrated,
   MovementCapture,
   verifyDistance,
 } from "./calibration.js";
+import { loadProfile, saveProfile } from "./settings.js";
 const $ = (id) => document.getElementById(id);
 const names = ["chin", "forward", "lipHeight", "philtrum"];
 function empty() {
@@ -55,6 +58,45 @@ export function calibrationPanel(card) {
         size(round) +
         " · Spread width " +
         size(spread);
+    }
+  }
+  let version = 0,
+    saved = null;
+  const memory = (message) => ($("calMemory").textContent = message);
+  loadProfile("calibration")
+    .then((record) => {
+      if (version || capture || !record) return;
+      saved = restoreCalibration(record);
+      if (!saved)
+        return memory(
+          "Saved calibration is incompatible. Capture a new rest pose.",
+        );
+      memory("Calibration restored on this device · " + saved.source);
+      base = saved;
+      controls();
+      status("Calibration restored");
+    })
+    .catch(() =>
+      memory("Could not read calibration. Capture a new rest pose."),
+    );
+  async function persist() {
+    const change = ++version;
+    saved = base;
+    try {
+      await saveProfile("calibration", base ? { version: 1, base } : null);
+      if (change === version)
+        memory(
+          base
+            ? "Calibration saved on this device"
+            : "Saved calibration removed",
+        );
+    } catch {
+      if (change === version)
+        memory(
+          saved
+            ? "Calibration only available this session"
+            : "Could not remove saved calibration",
+        );
     }
   }
   function reset() {
@@ -112,6 +154,7 @@ export function calibrationPanel(card) {
   $("resetCal").onclick = () => {
     $("calForm").reset();
     reset();
+    persist();
   };
   $("calibration").ontoggle = () => {
     if (!$("calibration").open && capture) cancel();
@@ -171,12 +214,22 @@ export function calibrationPanel(card) {
         $("second").value = "";
       }
     }
+    if (mode !== "verify") persist();
     capture = null;
     controls();
   }
 
   function update(face, frame, time, w, h, expressions) {
-    if (base && (w !== base.w || h !== base.h)) reset();
+    if (base && (w !== base.w || h !== base.h)) {
+      reset();
+      memory(
+        "Camera resolution changed. Capture a new rest pose to replace the saved one.",
+      );
+    } else if (!base && !capture && saved?.w === w && saved.h === h) {
+      base = saved;
+      memory("Calibration restored on this device · " + saved.source);
+      controls();
+    }
     const g = geometry(face, w, h);
     if (capture && document.body.classList.contains("dictating")) cancel();
     const collecting = !!capture;
@@ -196,6 +249,7 @@ export function calibrationPanel(card) {
       frame.gap = g.open;
       frame.width = g.width;
       frame.thresholds = base.thresholds;
+      frame.motion = movement(g, base);
     }
     if (!face) empty();
     if (!collecting && !lastError) {
@@ -206,7 +260,7 @@ export function calibrationPanel(card) {
         status(
           base.poses
             ? "Rest and movements calibrated"
-            : "Rest pose saved · try Calibrate movements",
+            : "Rest pose measured · try Calibrate movements",
         );
     }
     if (face && time - shown >= 120) {
@@ -230,7 +284,14 @@ export function calibrationPanel(card) {
   return {
     update,
     clear() {
-      reset();
+      capture = null;
+      lastError = "";
+      empty();
+      controls();
+      status(
+        base ? "Calibrated · camera off" : "Optional · start the camera first",
+      );
+      $("rangeCal").disabled = true;
       shown = lastTime = 0;
       $("capture").disabled = true;
     },

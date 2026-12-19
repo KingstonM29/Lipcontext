@@ -1,6 +1,6 @@
 # Measuring your face in Lipcontext
 
-Use **Face calibration** on the live page. Sit still, look into the lens and relax your lips together. Keep camera zoom fixed and disable automatic reframing. Choose **Capture rest pose** and stay still until the progress indicator finishes. The app uses at least 30 frames over 1.8 seconds. The rest pose is cleared when you stop the camera. The separate card setting stays on this Mac. A new card measurement replaces it. Reset clears the current session calibration.
+Use **Face calibration** on the live page. Sit still, look into the lens and relax your lips together. Keep camera zoom fixed and disable automatic reframing. Choose **Capture rest pose** and stay still until the progress indicator finishes. The app uses at least 30 frames over 1.8 seconds. The Mac app saves your rest measurements and movement ranges in local app settings. They survive camera stops and relaunches. A different video resolution suspends the saved calibration. Recalibrate if the person, camera or zoom changes, even at the same resolution. A successful new rest capture replaces the old profile, so repeat the movement steps too. **Reset** removes this calibration. The separate card setting, saved phrases and learned words have their own controls.
 
 ## Choose your reference
 
@@ -12,7 +12,7 @@ Use **Face calibration** on the live page. Sit still, look into the lens and rel
 
 Select **Calibrate movements** after the rest capture. Open your mouth as in “ah”, round your lips as in “oo”, spread them as in “ee”, then close them. Hold each position for the progress bar. Each step needs 10 or more steady frames spanning at least 650 ms. A turned head, lost tracking or a break longer than 250 ms restarts the current hold. The app pauses phrase detection during capture. You can cancel and keep the prior calibration.
 
-The app uses median opening and widths for each hold. The display classifies shapes using these personal ranges. The live phrase detector then uses 12% of your opening excursion and 17% of your width range, bounded by tracking noise and safety limits. These settings last until the camera stops or the resolution changes. Only geometry is sampled for this calibration. No training clip is saved.
+The app uses median opening and widths for each hold. The display classifies shapes using these personal ranges. The live phrase detector then uses 12% of your opening excursion and 17% of your width range, bounded by tracking noise and safety limits. Only geometry is sampled for this calibration. With **Learn from corrections** on, the app can also compare how your lips move during a word. It divides the change in opening by your calibrated opening range and the change in width by the difference between spread and rounded widths. It samples both signals at five points around each word. If the movement calibration or points are missing, it uses the visual encoder alone. Calibration saves no images.
 
 ## What the lines mean
 

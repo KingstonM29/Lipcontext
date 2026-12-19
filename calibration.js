@@ -204,7 +204,7 @@ export class MovementCapture {
       return { label: label(poses[this.index]), progress: 0 };
     const { open, round, spread } = this.extremes;
     // A fraction of the observed range, bounded from below by measured
-    // resting noise. User gestures affect segmentation, never word scores.
+    // resting noise. The live segmenter uses these thresholds.
     const thresholds = {
       gap: clamp(
         (open - base.open) * 0.12,
@@ -253,4 +253,62 @@ export function verifyDistance(samples, base, measured) {
     difference: predicted - measured,
     error: (100 * Math.abs(predicted - measured)) / measured,
   };
+}
+
+// Saved profiles must use the same coordinate system and threshold units.
+export function restoreCalibration(record) {
+  const b = record?.base;
+  if (
+    record?.version !== 1 ||
+    !b ||
+    ![
+      b.w,
+      b.h,
+      b.span,
+      b.width,
+      b.open,
+      b.chin,
+      b.forward,
+      b.pitch,
+      b.noise?.gap,
+      b.noise?.width,
+      b.thresholds?.gap,
+      b.thresholds?.width,
+    ].every(Number.isFinite) ||
+    b.w <= 0 ||
+    b.h <= 0 ||
+    b.span < 35 ||
+    b.width <= 0 ||
+    b.open < 0 ||
+    b.open > 0.065 ||
+    b.noise.gap < 0 ||
+    b.noise.width < 0 ||
+    b.thresholds.gap < 0.022 ||
+    b.thresholds.gap > 0.065 ||
+    b.thresholds.width < 0.038 ||
+    b.thresholds.width > 0.105 ||
+    (b.scale != null && !(Number.isFinite(b.scale) && b.scale > 0)) ||
+    (b.cm != null && !(Number.isFinite(b.cm) && b.cm >= 15 && b.cm <= 250)) ||
+    !["Pupil spacing", "Card", "Relative"].includes(b.source)
+  )
+    return null;
+  const p = b.poses;
+  if (
+    p &&
+    (![p.open, p.round, p.spread].every(Number.isFinite) ||
+      p.open <= b.open ||
+      p.round >= b.width ||
+      p.spread <= b.width)
+  )
+    return null;
+  return b;
+}
+
+export function movement(g, base) {
+  if (!base.poses) return null;
+  const { open, round, spread } = base.poses;
+  return [
+    (g.open - base.open) / (open - base.open),
+    (g.width - base.width) / (spread - round),
+  ];
 }

@@ -7,6 +7,7 @@ import {
   showFeatures,
 } from "./sentence-model.js";
 import { asCaption, findPhrase, makeBook } from "./phrasebook.js";
+import { signatures } from "./personal.js";
 import { decode, PIXELS, SIDE } from "./speech.js";
 ort.env.wasm.wasmPaths = self.location.origin + "/wasm/";
 ort.env.wasm.numThreads = self.crossOriginIsolated
@@ -61,18 +62,23 @@ self.onmessage = async ({ data }) => {
     // Drafts stay quick. A finished phrase is read again as a whole sentence.
     // The self-test reads a blank clip, which has no draft.
     const readable = result.text || data.check;
-    if (data.final && data.context && sentence && readable)
-      result = caption(
-        await sentence({ visual, features: features.data, tokens }),
-        beamSearch(visual, tokens, 40),
-      );
-    else if (data.context && result.text)
+    let paths, spellings;
+    if (data.final && data.context && sentence && readable) {
+      paths = await sentence({ visual, features: features.data, tokens });
+      spellings = beamSearch(visual, tokens, 40);
+      result = caption(paths, spellings);
+    } else if (data.context && result.text)
       result.slots = alternatives(result.text, beamSearch(visual, tokens));
     if (data.final && book.length && result.text && !data.check) {
-      const [free] = beamSearch(visual, tokens, 40);
+      const [free] = spellings ?? beamSearch(visual, tokens, 40);
       const phrase = findPhrase(visual, tokens.length, book, free.score);
       if (phrase) result = asCaption(phrase, result);
     }
+    if (paths?.length && data.motion && !result.phrase)
+      result.samples = signatures(
+        { visual, features: features.data, tokens, motion: data.motion },
+        paths[0],
+      );
     for (const tensor of [video, log_probs, features]) tensor.dispose();
     self.postMessage({
       ...result,

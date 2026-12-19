@@ -62,6 +62,9 @@
           </button>
           <button id="resetCal" type="button">Reset</button>
         </form>
+        <small id="calMemory" role="status"
+          >Calibration saves automatically on this device.</small
+        >
         <div id="calRange" hidden></div>
         <form id="verifyForm" hidden>
           <label
@@ -236,6 +239,14 @@
           >
           <small id="contextState">Loading local context model…</small>
         </div>
+        <div class="row context-bar learning">
+          <label
+            ><input type="checkbox" disabled id="learn" /> Learn from
+            corrections</label
+          >
+          <small id="learnState" role="status"></small>
+          <button id="forget" hidden>Forget words</button>
+        </div>
         <!-- prettier-ignore -->
         <div id="paper" aria-live="polite"><span id="final"></span><span id="draft"></span></div>
         <div class="row">
@@ -257,6 +268,7 @@
           />
           <button>Use</button>
         </form>
+        <button id="fixConfirm" type="button" hidden>Confirm word</button>
         <button id="fixRemove" type="button">Remove word</button>
       </div>
     </main>

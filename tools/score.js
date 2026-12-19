@@ -9,7 +9,9 @@ import { alternatives, beamSearch } from "../candidates.js";
 import { readClips } from "../clips.js";
 import { correct } from "../context.js";
 import { predict } from "../language.js";
-import { errors, summarize } from "../score.js";
+import { align } from "../choices.js";
+import { Examples, personalize, signatures } from "../personal.js";
+import { errors, normalize, summarize } from "../score.js";
 import {
   caption,
   FEATURES,
@@ -21,14 +23,32 @@ import { decode, PIXELS, resample, SIDE } from "../speech.js";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { part: { type: "string" }, limit: { type: "string" } },
+  options: {
+    personal: { type: "boolean" },
+    part: { type: "string" },
+    limit: { type: "string" },
+  },
 });
 const dir =
   positionals[0] ??
   join(homedir(), "Library/Application Support/Lipcontext/practice");
-const clips = readClips(dir)
-  .filter((clip) => !values.part || clip.group === values.part)
-  .slice(0, Number(values.limit ?? Infinity));
+const all = readClips(dir);
+const limit = Number(values.limit ?? Infinity);
+const select = (part) =>
+  all.filter((c) => !part || c.group === part).slice(0, limit);
+if (values.personal && values.part)
+  throw Error(
+    "--personal uses tune for learning and test for comparison. Omit --part.",
+  );
+const training = values.personal ? select("tune") : [];
+const clips = select(values.personal ? "test" : values.part);
+if (values.personal && (!training.length || !clips.length))
+  throw Error("Keep both tune and test clips in Practice first.");
+const examples = new Examples();
+const personal = [];
+let changes = 0,
+  helped = 0,
+  hurt = 0;
 if (!clips.length) throw Error("No clips in part " + values.part);
 
 const ort = createRequire(import.meta.url)("onnxruntime-node");
@@ -44,7 +64,9 @@ const sentence = await loadSentence(ort, async (name) =>
 const score = (sentence, words) => predict(sentence, words, true);
 // Phrase matching is scored twice: with every sentence saved, then with the
 // right one left out, when any match is a mistake.
-const book = makeBook([...new Set(clips.map((clip) => clip.text))], tokens);
+const book = values.personal
+  ? []
+  : makeBook([...new Set(clips.map((clip) => clip.text))], tokens);
 let mistaken = 0,
   matched = 0;
 const original = [],
@@ -53,7 +75,7 @@ const original = [],
   whole = [],
   final = [],
   rows = [];
-for (const clip of clips) {
+for (const clip of [...training, ...clips]) {
   const pixels = resample(clip.frames);
   const video = new ort.Tensor(
     "float32",
@@ -62,27 +84,42 @@ for (const clip of clips) {
   );
   const { log_probs, [FEATURES]: features } = await session.run({ video });
   const text = decode(log_probs.data, tokens);
+  const input = { visual: log_probs.data, features: features.data, tokens };
+  const paths = text ? await sentence(input) : [];
+  const reading = caption(paths);
+  const samples = values.personal ? signatures(input, paths[0]) : [];
+  if (values.personal && clip.group === "tune") {
+    const words = reading.text.split(" ");
+    const labels = align(words, normalize(clip.text).split(" "));
+    samples.forEach((sample, i) => {
+      if (labels[i]) examples.teach(null, labels[i], sample, words[i]);
+    });
+    continue;
+  }
   const slots = text
     ? alternatives(text, beamSearch(log_probs.data, tokens))
     : [];
   const revised = await correct({ text, slots }, score);
-  const reading = text
-    ? caption(
-        await sentence({
-          visual: log_probs.data,
-          features: features.data,
-          tokens,
-        }),
-      )
-    : { text, slots: [] };
   const finished = await correct(reading, score);
-  const free = beamSearch(log_probs.data, tokens, 40)[0].score;
-  const pick = (from) =>
-    text ? findPhrase(log_probs.data, tokens.length, from, free) : null;
-  const phrase = pick(book);
-  if (phrase) matched++;
-  if (pick(book.filter((entry) => entry.text !== clip.text))) mistaken++;
-  listed.push(errors(clip.text, phrase ?? finished));
+  if (values.personal) {
+    const { suggestions } = examples.suggest(reading, samples);
+    const adjusted = personalize(reading.text, finished, suggestions);
+    personal.push(errors(clip.text, adjusted));
+    if (adjusted !== finished) {
+      changes++;
+      const delta = personal.at(-1).errors - errors(clip.text, finished).errors;
+      if (delta < 0) helped++;
+      if (delta > 0) hurt++;
+    }
+  } else {
+    const free = beamSearch(log_probs.data, tokens, 40)[0].score;
+    const pick = (from) =>
+      text ? findPhrase(log_probs.data, tokens.length, from, free) : null;
+    const phrase = pick(book);
+    if (phrase) matched++;
+    if (pick(book.filter((entry) => entry.text !== clip.text))) mistaken++;
+    listed.push(errors(clip.text, phrase ?? finished));
+  }
   whole.push(errors(clip.text, reading.text));
   final.push(errors(clip.text, finished));
   original.push(errors(clip.text, text));
@@ -104,13 +141,20 @@ for (const [name, results] of [
   ["Quick draft with context", context],
   ["Whole sentence", whole],
   ["Whole sentence with context (used for final text)", final],
-  ["With every sentence saved in Your phrases", listed],
+  values.personal
+    ? ["With personal examples", personal]
+    : ["With every sentence saved in Your phrases", listed],
 ]) {
   const { wer, low, high, clips } = summarize(results);
   console.log(
     `${name}: ${wer.toFixed(1)}% of words wrong (likely ${low.toFixed(1)} to ${high.toFixed(1)}), ${clips} clips`,
   );
 }
-console.log(
-  `Your phrases: ${matched} of ${clips.length} matched. With the right sentence left out, ${mistaken} of ${clips.length} matched by mistake.`,
-);
+if (values.personal)
+  console.log(
+    `Learned from ${training.length} tune clips (${examples.items.length} word examples retained). Changed ${changes} test clips, helped ${helped}, hurt ${hurt}.`,
+  );
+else
+  console.log(
+    `Your phrases: ${matched} of ${clips.length} matched. With the right sentence left out, ${mistaken} of ${clips.length} matched by mistake.`,
+  );

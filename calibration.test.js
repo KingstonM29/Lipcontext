@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fit, calibrated, geometry, issue } from "./calibration.js";
+import {
+  fit,
+  calibrated,
+  geometry,
+  issue,
+  restoreCalibration,
+  movement,
+} from "./calibration.js";
 import { Segmenter } from "./speech.js";
 
 function face({
@@ -136,4 +143,30 @@ test("a second ruler measurement reports depth error without changing the refere
   assert.throws(() => verifyDistance(check, base, 61));
   assert.throws(() => verifyDistance(check.slice(0, 5), base, 42));
   assert.throws(() => verifyDistance(check, fit(samples), 42));
+});
+
+test("restore only compatible calibration and use the personal movement ranges", () => {
+  const base = {
+    ...fit(samples, { pd: 62, cm: 55 }),
+    poses: { open: 0.32, round: 0.5, spread: 1 },
+  };
+  const restored = restoreCalibration(
+    JSON.parse(JSON.stringify({ version: 1, base })),
+  );
+  assert.deepEqual(restored, JSON.parse(JSON.stringify(base)));
+  const [gap, width] = movement({ open: 0.16, width: 0.9 }, restored);
+  near(gap, 0.5);
+  near(width, 0.2);
+  assert.equal(restoreCalibration({ version: 2, base }), null);
+  assert.equal(
+    restoreCalibration({ version: 1, base: { ...base, thresholds: null } }),
+    null,
+  );
+  assert.equal(
+    restoreCalibration({
+      version: 1,
+      base: { ...base, poses: { ...base.poses, open: 0 } },
+    }),
+    null,
+  );
 });

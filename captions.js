@@ -11,10 +11,11 @@ export function hints(original, shown, unsure = []) {
 
 // Render visual results immediately. A separate worker can refine a line
 // without delaying the next camera window or replacing a newer draft.
-export function captions(toggle, status, final, draft, paper, fixer) {
+export function captions(toggle, status, final, draft, paper, fixer, learning) {
   const worker = new Worker(new URL("./context.worker.js", import.meta.url), {
     type: "module",
   });
+  const taught = new WeakMap();
   let ready = false,
     failed = false,
     current = null,
@@ -85,15 +86,41 @@ export function captions(toggle, status, final, draft, paper, fixer) {
     if (document.body.classList.contains("dictating")) return;
     if (!getSelection().isCollapsed) return;
     const now = line.fixes.get(i) ?? shown;
-    const words = [shown, line.text.split(" ")[i], ...(line.choices[i] ?? [])];
+    const canTeach =
+      toggle.checked &&
+      learning.enabled &&
+      line.version === learning.version &&
+      line.samples?.[i];
+    const words = [
+      shown,
+      line.text.split(" ")[i],
+      canTeach && line.hints?.[i],
+      ...(line.choices[i] ?? []),
+    ];
     fixer.open(
       node,
-      [...new Set(words)].filter((word) => word !== now),
+      [...new Set(words)].filter((word) => word && word !== now),
       (word) => {
-        if (word === shown) line.fixes.delete(i);
-        else line.fixes.set(i, word);
+        line.fixes.set(i, word);
+        if (
+          canTeach &&
+          line.version === learning.version &&
+          line.samples?.[i]
+        ) {
+          const sample = line.samples[i];
+          taught.set(
+            sample,
+            learning.teach(
+              taught.get(sample),
+              word,
+              sample,
+              line.text.split(" ")[i],
+            ),
+          );
+        }
         display(line);
       },
+      canTeach && /^[a-z]+(?:[’'][a-z]+)*$/i.test(now) ? now : null,
     );
   }
   function complete(line) {
@@ -127,6 +154,7 @@ export function captions(toggle, status, final, draft, paper, fixer) {
       worker.postMessage({
         text: line.text,
         slots: line.slots,
+        suggestions: line.version === learning.version ? line.suggestions : [],
         history: line.history,
       });
     }
@@ -153,8 +181,10 @@ export function captions(toggle, status, final, draft, paper, fixer) {
     else {
       if (current.valid) {
         const { line } = current;
-        line.revised = data.text;
-        line.tags = data.tags;
+        const stale =
+          line.version !== learning.version && data.text !== data.corrected;
+        line.revised = stale ? data.corrected : data.text;
+        line.tags = stale ? [] : data.tags;
         basic = !data.punctuationAvailable;
         display(line);
         complete(line);
@@ -192,6 +222,9 @@ export function captions(toggle, status, final, draft, paper, fixer) {
           slots: data.slots || [],
           unsure: data.unsure,
           choices: data.choices || [],
+          version: learning.version,
+          samples: data.samples,
+          ...learning.suggest(data),
           tags: [],
           fixes: new Map(),
           phrase: data.phrase,
@@ -205,6 +238,11 @@ export function captions(toggle, status, final, draft, paper, fixer) {
         if (isFinal) {
           if (line.note) setList(line.note.continues);
           lines.push(line);
+          // Keep only recent word features available for teaching.
+          if (lines.length > 30) {
+            const old = lines.at(-31);
+            old.samples = old.hints = null;
+          }
           final.append(node);
         } else {
           preview = line;

@@ -30,6 +30,15 @@ The last command installs the app in **Applications**. Open it from there next t
 5. Open **Your phrases** and add sentences you say often, one per line. When you mouth one, the app checks this list before guessing freely. It uses a saved sentence only when your lips fit it nearly as well as the best free reading and clearly better than the others. The list stays on this Mac.
 6. For the original single-word experiment, open **Word lab**. Its text demo compares bat, pat and mat using the surrounding sentence.
 
+### Teach Lipcontext your words
+
+1. Complete **Face calibration** and **Calibrate movements** once. The Mac app remembers both. Repeat after changing cameras or zoom. Use **Reset** to remove the saved calibration.
+2. Leave **Context correction** on and enable **Learn from corrections** before mouthing a phrase. Learning starts off. Stop **Type at cursor** while editing captions.
+3. Click a word in a new finished caption. Choose **Confirm word** if correct, or choose or type a single replacement. Try the same word in another sentence. Editing the same occurrence updates its label. Deleting it or replacing it with multiple words removes its example while learning is active.
+4. Check the local example count. One close match can add a suggestion to the word menu. Two consistent examples can change an uncertain word if the visual model considered that alternative. Two especially close repeats of the same correction can also supply a missing spelling. A change made by the language model takes priority. Check the dotted underlines before using the text.
+
+Only explicit feedback on recent finished sentences teaches the app. Drafts, lists, matched saved phrases and unattended predictions never teach it. It keeps up to 8 examples per word and 256 total. Turn learning off to pause it. Click **Forget words** twice to erase the examples. **Clear** clears the transcript. The pretrained model stays unchanged.
+
 ### Type in another Mac app
 
 Typing starts off. Click **Type at cursor** and enable **Lipcontext** in **System Settings → Privacy & Security → Accessibility**. This is a broad macOS permission. Only enable it for a build you trust. Typing starts once the permission is on. If macOS asks you to reopen the app, do so, then click **Type at cursor** again.
@@ -74,7 +83,9 @@ What I need
 
 ## Privacy and model terms
 
-Setup fetches assets from Google, Hugging Face and npm. The app runs inference locally, without uploading camera frames or transcripts. Live video crops and Word lab examples stay in memory. Practice is the exception: each clip you keep is saved on this Mac in `~/Library/Application Support/Lipcontext/practice`. A clip holds small grayscale pictures of your mouth, the phrase and the frame times, with no sound or full-face video. **Delete all** on the Practice page removes them. Your phrases are saved in this Mac's app settings. Copying text puts it on your system clipboard.
+Setup fetches assets from Google, Hugging Face and npm. The app runs inference locally, without uploading camera frames or transcripts. Live video crops and Word lab examples stay in memory. Calibration measurements and optional learned examples stay in Mac app settings or, in browser mode, site storage. Learned examples contain the confirmed word, any original misreading, a compressed numerical representation of the visual model output and optional movement measurements. Treat these as personal data. They do not sync via Git.
+
+In Practice, each clip you keep is saved on this Mac in `~/Library/Application Support/Lipcontext/practice`. A clip holds small grayscale pictures of your mouth, the phrase and the frame times, with no sound or full-face video. **Delete all** on the Practice page removes them. Your phrases are saved in this Mac's app settings. Copying text puts it on your system clipboard.
 
 The [quantized Auto-AVSR checkpoint and vocabulary](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx) by eschmechel are derived from the LRS3 visual model by Ma et al. The model publisher specifies **research and non-commercial use only**. See the linked model card before use. The punctuation weights use the [quantized ONNX conversion](https://huggingface.co/olegphenomenon/bert-restore-punctuation-onnx). The sentence decoder and language model weights come from the same research checkpoint, so treat them as non-commercial too. Model weights are downloaded separately and excluded from Git.
 
@@ -86,6 +97,8 @@ npm run models
 npm test
 npm start
 ```
+
+Run `npm run score -- --personal` to compare word errors with and without personal examples on held-out Practice clips. The command builds a temporary profile from the other Practice clips. It leaves live learning data untouched. See [how to measure progress](docs/scores.md#personal-comparison).
 
 Run `npm run score` to score your Practice clips, or `npm run score -- <folder>` for another set. Past results are in [docs/scores.md](docs/scores.md). One phrase in five is marked `test`. Use those only for reporting, never for tuning.
 

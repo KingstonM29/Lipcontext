@@ -2,7 +2,7 @@
 
 // Match two sentences word by word. Returns the other sentence's word at
 // each position, or null where it has none.
-function align(a, b) {
+export function align(a, b) {
   const cost = Array.from({ length: a.length + 1 }, (_, i) => [i]);
   for (let j = 1; j <= b.length; j++) cost[0][j] = j;
   for (let i = 1; i <= a.length; i++)

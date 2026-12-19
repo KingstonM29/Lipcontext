@@ -22,7 +22,7 @@ export function decode(logits, tokens) {
 }
 
 // Select the nearest observed frame at each 25 Hz model timestamp.
-export function resample(frames) {
+export function resample(frames, motion) {
   const first = frames[0].time,
     last = frames.at(-1).time;
   const count = Math.min(500, 1 + Math.round((last - first) / STEP));
@@ -36,6 +36,7 @@ export function resample(frames) {
     )
       j++;
     video.set(frames[j].pixels, i * PIXELS);
+    motion?.push(frames[j].motion ?? null);
   }
   return video;
 }

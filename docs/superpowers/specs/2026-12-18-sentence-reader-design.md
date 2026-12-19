@@ -18,7 +18,7 @@ Word error rate on 166 labelled clips of people speaking (every 4th clip of `wor
 | Same, beam 10 | 26.9% |
 | Same, beam 40 (published settings) | 26.0% |
 
-The published 19.1% was not reproduced on these clips. Times were about 115-260 ms a clip for beams 5-10 in native PyTorch on the M6 Mac mini, excluding the encoder. Browser speed is unmeasured. A run over all 661 clips, including mirror averaging, was still going when work stopped.
+The published 19.1% was not reproduced on these clips. Times were about 115-260 ms a clip for beams 5-10 in native PyTorch on the M6 Mac mini, excluding the encoder. Browser speed is unmeasured. These are small-sample numbers: no settings were tuned, and a planned run over all 661 clips was stopped before it scored anything.
 
 ## Approaches
 1. Restore the attention decoder and language model (chosen): best measured gain, larger download, slower final text.
@@ -39,6 +39,6 @@ The published 19.1% was not reproduced on these clips. Times were about 115-260 
 - Reference decoder and search: `work/sentence-eval/joint.py` in the Codex project folder on the Mac mini. Its paths point at a temporary folder and need changing.
 
 ## Next steps
-1. Pick beam size and weights from the 661-clip run (`all.py`).
+1. Extend `joint.py` to all 661 clips. Tune beam size and weights on one half and score on the other. Also try averaging each clip with its mirror image.
 2. Export and quantize the decoder, then time it in the Mac app's WebKit view.
 3. Connect it to final phrases, add mouth shapes, test, push to `main`.

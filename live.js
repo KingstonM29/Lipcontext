@@ -1,8 +1,8 @@
 import { dictation, post } from "./dictation.js";
-import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 import { captions } from "./captions.js";
 import { makeCropper, draw } from "./mouth.js";
 import { Segmenter, resample } from "./speech.js";
+import { createTracker } from "./tracker.js";
 
 const typing = dictation(post);
 let phrase;
@@ -185,16 +185,6 @@ function tick(id) {
       say("Tracking stopped. Restart the camera in a recent Chrome browser.");
     }
   });
-}
-async function createTracker() {
-  return FaceLandmarker.createFromOptions(
-    await FilesetResolver.forVisionTasks("/wasm"),
-    {
-      baseOptions: { modelAssetPath: "/models/face.task" },
-      runningMode: "VIDEO",
-      numFaces: 1,
-    },
-  );
 }
 async function checkTracker() {
   if (!video.requestVideoFrameCallback)

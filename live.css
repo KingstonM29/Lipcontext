@@ -48,6 +48,10 @@ label {
 a {
   text-decoration: none;
 }
+nav {
+  display: flex;
+  gap: 18px;
+}
 a:hover {
   color: var(--lime);
 }

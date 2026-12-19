@@ -11,7 +11,9 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
     let button=NSButton(title:"Type at cursor",target:nil,action:nil)
     let checking=CommandLine.arguments.contains("--check")
     private lazy var typingCheck = TypingCheck()
+    private lazy var practiceCheck = PracticeStore.temporary()
     private lazy var typing = checking ? typingCheck.typing : Typing()
+    private var practiceLoaded:(()->Void)?
     var enabled=false
     var full=NSRect.zero
     func applicationDidFinishLaunching(_ notification:Notification){
@@ -25,6 +27,9 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         let config=WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback=[]
         config.userContentController.add(self,name:"lipcontext")
+        config.userContentController.addScriptMessageHandler(
+            PracticeBridge(store:checking ? practiceCheck : .standard(),origin:{[weak self] in self?.origin}),
+            contentWorld:.page,name:"practice")
         if checking {
             config.userContentController.addUserScript(WKUserScript(source:"window.lipcontextCheck=true",injectionTime:.atDocumentStart,forMainFrameOnly:true))
             DispatchQueue.main.asyncAfter(deadline:.now()+100){print("Self-test timed out");exit(1)}
@@ -107,11 +112,35 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
     }
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
         guard let url=action.request.url, url.scheme=="http",url.host=="127.0.0.1",url.port==origin?.port,
-              ["/","/lab.html"].contains(url.path),action.targetFrame?.isMainFrame==true
+              ["/","/lab.html","/practice.html"].contains(url.path),action.targetFrame?.isMainFrame==true
         else {decisionHandler(.cancel);return}
         pause()
         button.isEnabled=false
         decisionHandler(.allow)
+    }
+    // Saves through the real page and message channel, into a temporary folder.
+    func checkPracticePage(){
+        func finish(_ error:String?){
+            try? practiceCheck.deleteAll()
+            print(error.map{"Practice page check failed: "+$0} ?? "Practice page passed. Only that page can reach recordings.")
+            exit(error == nil ? 0 : 1)
+        }
+        web.callAsyncJavaScript(PracticeStore.blockedScript,arguments:[:],in:nil,in:.page){ result in
+            guard case .success(let value)=result,value as? String == "blocked" else {finish("live page was not blocked");return}
+            self.practiceLoaded={
+                self.web.callAsyncJavaScript(PracticeStore.pageScript,arguments:[:],in:nil,in:.page){ result in
+                    switch result {
+                    case .success(let value): finish(value as? String == "passed" ? nil : "\(value)")
+                    case .failure(let error): finish(error.localizedDescription)
+                    }
+                }
+            }
+            self.web.load(URLRequest(url:self.origin.appendingPathComponent("practice.html")))
+        }
+    }
+    func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){
+        practiceLoaded?()
+        practiceLoaded=nil
     }
     func webView(_ webView: WKWebView,requestMediaCapturePermissionFor source: WKSecurityOrigin,initiatedByFrame frame: WKFrameInfo,type: WKMediaCaptureType,decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         let local=source.host=="127.0.0.1" && source.port==origin?.port && frame.isMainFrame
@@ -134,7 +163,13 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
                 exit(1)
             }
             print("Type at cursor passed in a temporary note (simulated focus).")
-            exit(0)
+            guard PracticeStore.check() else {
+                print("Practice storage check failed.")
+                exit(1)
+            }
+            print("Practice storage passed in a temporary folder.")
+            checkPracticePage()
+            return
         }
         if checking && kind != "begin" && kind != "finish" { return }
         switch kind {

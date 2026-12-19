@@ -1,0 +1,66 @@
+#phrase {
+  font-size: clamp(26px, 5vw, 38px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  min-height: 2.4em;
+  margin: 18px 0;
+  display: flex;
+  align-items: center;
+}
+progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #273135;
+}
+progress::-webkit-progress-bar {
+  background: #273135;
+}
+progress::-webkit-progress-value {
+  background: var(--lime);
+}
+.group {
+  display: flex;
+  gap: 10px;
+}
+[hidden] {
+  display: none !important;
+}
+.primary {
+  background: var(--lime);
+  color: #082513;
+  padding: 11px 19px;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #f5faf8;
+  outline-offset: 2px;
+}
+.recording .stage {
+  border-color: #ff7a70;
+}
+.recording #state {
+  color: #ff9c94;
+}
+#message {
+  min-height: 1.45em;
+  margin: 0 0 18px;
+}
+footer {
+  border-top: 1px solid #283437;
+  padding-top: 14px;
+}
+#count {
+  font-variant-numeric: tabular-nums;
+}

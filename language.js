@@ -11,7 +11,10 @@ if (browser) {
   env.backends.onnx.wasm.wasmPaths = location.origin + "/wasm/";
   env.backends.onnx.wasm.numThreads = 1;
 } else
-  env.localModelPath = new URL("./public/models/", import.meta.url).pathname;
+  env.localModelPath = new URL(
+    /* @vite-ignore */ "./public/models/",
+    import.meta.url,
+  ).pathname;
 const id = "Xenova/bert-base-uncased";
 let tokenizer, model;
 export async function prepare() {

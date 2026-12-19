@@ -1,9 +1,9 @@
 import { SIDE, PIXELS } from "./speech.js";
-const outer = [
+export const OUTER = [
   61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84,
   181, 91, 146,
 ];
-const inner = [
+export const INNER = [
   78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87,
   178, 88, 95,
 ];
@@ -14,8 +14,8 @@ export function draw(ctx, face) {
   if (!face) return;
   ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(1.4, w / 510);
-  ctx.fillStyle = ctx.strokeStyle = "#56ff98";
-  for (const ring of [outer, inner]) {
+  ctx.fillStyle = ctx.strokeStyle = "#ffffff";
+  for (const ring of [OUTER, INNER]) {
     ctx.beginPath();
     for (const id of ring) ctx.lineTo(face[id].x * w, face[id].y * h);
     ctx.closePath();
@@ -34,9 +34,9 @@ export function draw(ctx, face) {
   }
   ctx.globalAlpha = 0.55;
   ctx.beginPath();
-  outer.forEach((id, i) => {
+  OUTER.forEach((id, i) => {
     ctx.moveTo(face[id].x * w, face[id].y * h);
-    const p = face[inner[i]];
+    const p = face[INNER[i]];
     ctx.lineTo(p.x * w, p.y * h);
   });
   ctx.stroke();

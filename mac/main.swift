@@ -39,7 +39,7 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         web.navigationDelegate=self
         web.underPageBackgroundColor = .black
         let screen=NSScreen.main?.visibleFrame ?? NSRect(x:0,y:0,width:900,height:800)
-        window=NSWindow(contentRect:NSRect(x:0,y:0,width:760,height:min(850,screen.height-55)),
+        window=NSWindow(contentRect:NSRect(x:0,y:0,width:min(1180,screen.width-40),height:min(860,screen.height-55)),
                         styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
         window.title="Lipcontext"
         window.center()

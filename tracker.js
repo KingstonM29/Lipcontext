@@ -10,3 +10,5 @@ export async function createTracker() {
     },
   );
 }
+
+export const MESH_EDGES = FaceLandmarker.FACE_LANDMARKS_TESSELATION;

@@ -1,19 +1,22 @@
 :root {
   color-scheme: dark;
-  --lime: #73ffa1;
-  --muted: #abb8b7;
+  --lime: #ffffff;
+  --violet: #f2f2f2;
+  --panel: #1b1b1d;
+  --edge: #343437;
+  --muted: #a9a9ae;
 }
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  background: #0b1012;
-  color: #f5faf8;
+  background: #0d0d0e;
+  color: #f5f5f5;
   font: 15px/1.45 system-ui;
 }
 main {
-  width: min(730px, 94%);
+  width: min(var(--page, 1240px), 94%);
   margin: auto;
   padding: 20px 0;
 }
@@ -57,25 +60,25 @@ a:hover {
 }
 .stage {
   position: relative;
-  background: #030606;
+  background: #000;
   border-radius: 22px;
   overflow: hidden;
   height: clamp(235px, 46vh, 500px);
-  border: 1px solid #2b383b;
+  border: 1px solid var(--edge);
 }
-video,
-canvas {
+.stage video,
+.stage canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   transform: scaleX(-1);
 }
 #state,
 #guide {
   position: absolute;
-  background: #0c1416df;
+  background: #000000c7;
   padding: 7px 14px;
   border-radius: 20px;
   font-size: 13px;
@@ -95,7 +98,7 @@ canvas {
   margin: 14px 0;
 }
 input {
-  accent-color: var(--lime);
+  accent-color: var(--violet);
   width: 16px;
   height: 16px;
 }
@@ -103,7 +106,7 @@ button {
   cursor: pointer;
   font: 600 14px system-ui;
   padding: 8px 13px;
-  background: #273135;
+  background: #39393d;
   border: 0;
   color: inherit;
   border-radius: 10px;
@@ -112,13 +115,13 @@ button:hover {
   filter: brightness(1.2);
 }
 #toggle {
-  background: var(--lime);
-  color: #082513;
+  background: var(--violet);
+  color: #111;
   padding: 11px 19px;
 }
 article {
-  background: #141c1f;
-  border: 1px solid #283437;
+  background: var(--panel);
+  border: 1px solid var(--edge);
   border-radius: 20px;
   padding: 18px;
 }
@@ -139,10 +142,10 @@ h1 {
 }
 #paper:has(#final:empty):has(#draft:empty)::before {
   content: "Your words will appear here…";
-  color: #81918f;
+  color: #8e8e93;
 }
 #draft {
-  color: var(--lime);
+  color: #a0a0a6;
 }
 #speed {
   white-space: nowrap;
@@ -158,7 +161,7 @@ footer {
   flex-wrap: wrap;
 }
 .context-bar label {
-  color: #e0ece6;
+  color: #e8e8e8;
 }
 .context-bar input {
   margin-left: 0;
@@ -171,8 +174,8 @@ mark {
   cursor: help;
 }
 #bullets[aria-pressed="true"] {
-  background: var(--lime);
-  color: #082513;
+  background: var(--violet);
+  color: #111;
 }
 @media (max-width: 470px) {
   article > .row:first-child {
@@ -180,15 +183,176 @@ mark {
   }
 }
 
+/* Camera in the middle, readings on the left, close-ups on the right. */
+#lens {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.work {
+  display: grid;
+  grid-template-columns: 214px minmax(0, 1fr) 290px;
+  gap: 12px;
+}
+.panel,
+figure {
+  margin: 0;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+}
+.panel {
+  padding: 14px;
+}
+h2,
+figcaption {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e8e8e8;
+}
+.panel h2 + * {
+  margin: 10px 0 18px;
+}
+#shapes {
+  list-style: none;
+  padding: 0;
+}
+#shapes li {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#shapes li.on {
+  background: #39393d;
+  border-color: var(--lime);
+}
+#shapes small {
+  font-size: 12px;
+}
+.lips {
+  justify-self: center;
+  width: 26px;
+  height: 8px;
+  border: 2px solid var(--lime);
+  border-radius: 50%;
+}
+.lips.closed {
+  height: 0;
+  border-width: 1.5px;
+}
+.lips.open {
+  width: 24px;
+  height: 20px;
+}
+.lips.rounded {
+  width: 13px;
+  height: 13px;
+}
+.lips.spread {
+  width: 33px;
+  height: 7px;
+}
+dl div {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  font-size: 13px;
+}
+dt {
+  color: var(--muted);
+}
+dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+dd.low {
+  color: #fff;
+}
+.views {
+  display: grid;
+  grid-template-rows: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+  height: clamp(235px, 46vh, 500px);
+}
+.views figure {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 9px 12px;
+}
+.views canvas {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+}
+.motion {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 6px 12px;
+}
+.motion figcaption {
+  display: grid;
+  font-size: 12px;
+}
+.motion span:first-child {
+  color: #fff;
+}
+.motion span:last-child {
+  color: #a0a0a6;
+}
+.motion canvas {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+}
+.switches {
+  display: grid;
+  gap: 4px;
+}
+.switches label {
+  justify-content: flex-start;
+}
+@media (max-width: 900px) {
+  .work {
+    grid-template-columns: 1fr;
+  }
+  .panel,
+  .motion {
+    display: none;
+  }
+  .views {
+    grid-template: none / repeat(2, minmax(0, 1fr));
+    height: 120px;
+  }
+}
+
 /* The floating Mac panel stays visible as focus moves to another app. */
 body.dictating main {
   padding: 4px 0;
 }
+.dictating aside,
+.dictating .motion,
+.dictating .switches,
 .dictating header,
 .dictating footer,
 .dictating .row,
 .dictating .controls label {
   display: none;
+}
+.dictating .work {
+  display: block;
 }
 .dictating .stage {
   height: 155px;
@@ -208,4 +372,13 @@ body.dictating main {
   font-size: 16px;
   min-height: 48px;
   max-height: 72px;
+}
+
+/* The camera is shown in grey, like the picture the model reads. */
+video {
+  filter: grayscale(1) brightness(0.82);
+}
+#mesh {
+  cursor: grab;
+  touch-action: none;
 }

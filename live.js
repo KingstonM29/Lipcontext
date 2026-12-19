@@ -1,8 +1,10 @@
 import { dictation, post } from "./dictation.js";
 import { captions } from "./captions.js";
-import { makeCropper, draw } from "./mouth.js";
+import { makeCropper } from "./mouth.js";
+import { rate } from "./practice-take.js";
 import { Segmenter, resample } from "./speech.js";
-import { createTracker } from "./tracker.js";
+import { createTracker, MESH_EDGES } from "./tracker.js";
+import { makeView } from "./view.js";
 
 const typing = dictation(post);
 let phrase;
@@ -15,7 +17,9 @@ const transcript = captions(
   $("paper"),
 );
 const video = document.querySelector("video");
-const ctx = document.querySelector("canvas").getContext("2d");
+const ctx = $("overlay").getContext("2d");
+const view = makeView($("stage"), $("lens"), ctx, MESH_EDGES);
+let recent = [];
 const segment = new Segmenter();
 const reader = new Worker(new URL("./reader.worker.js", import.meta.url), {
   type: "module",
@@ -126,7 +130,7 @@ reader.onmessage = ({ data }) => {
     if (job.final) {
       if (!text && active) say("No words detected. Try facing the light.");
       else if (active)
-        say("Green text is provisional. Pause to finish a line.");
+        say("Grey text is provisional. Pause to finish a line.");
     }
   }
   send();
@@ -141,7 +145,7 @@ function stop(finish = true) {
   session++;
   video.srcObject?.getTracks().forEach((track) => track.stop());
   video.srcObject = null;
-  draw(ctx, null);
+  view.clear();
   $("guide").hidden = true;
   if (finish) flush();
   else segment.finish();
@@ -156,8 +160,15 @@ function tick(id) {
       const t = performance.now();
       const time = meta.mediaTime * 1000;
       const face = tracker.detectForVideo(video, t).faceLandmarks[0];
-      draw(ctx, $("lines").checked ? face : null);
       const frame = face && crop(video, face, time);
+      recent.push({ time });
+      while (time - recent[0].time > 1500) recent.shift();
+      const fps = recent.length > 10 ? Math.round(rate(recent)) : null;
+      view.update(face, frame, time, fps, {
+        video,
+        outline: $("lines").checked,
+        guides: $("guides").checked,
+      });
       $("guide").hidden = !!frame;
       if (time - lastSeen > 320 && lastSeen !== 0) {
         flush();
@@ -221,8 +232,10 @@ async function start() {
     state("Loading tracker…");
     tracker ??= await createTracker();
     if (id !== session) return;
-    ctx.canvas.width = video.videoWidth;
-    ctx.canvas.height = video.videoHeight;
+    // Twice the camera size keeps the guides sharp when the face is enlarged.
+    ctx.canvas.width = video.videoWidth * 2;
+    ctx.canvas.height = video.videoHeight * 2;
+    recent = [];
     crop = makeCropper();
     lastSeen = 0;
     say(

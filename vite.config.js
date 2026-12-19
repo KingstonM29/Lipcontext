@@ -13,6 +13,14 @@ export default defineConfig({
       "@huggingface/transformers",
     ],
   },
-  build: { rollupOptions: { input: { live: "index.html", lab: "lab.html" } } },
+  build: {
+    rollupOptions: {
+      input: {
+        live: "index.html",
+        lab: "lab.html",
+        practice: "practice.html",
+      },
+    },
+  },
   worker: { format: "es" },
 });

@@ -2,7 +2,7 @@
 
 Live, video-only English captions in a local browser window. Mouth a sentence in front of your webcam. You don't need to train words, select a vocabulary, or type a prompt.
 
-**Experimental, non-commercial research prototype.** The green lines show detected lip positions. Tracking can work even when recognition is wrong. Check the transcript before relying on it. The model was trained on videos of people speaking, and silently mouthing words can look different.
+**Experimental, non-commercial research prototype.** The lines on your face show detected positions. Tracking can work even when recognition is wrong. Check the transcript before relying on it. The model was trained on videos of people speaking, and silently mouthing words can look different.
 
 ## Start on a Mac
 
@@ -23,10 +23,11 @@ Setup downloads about 440 MB of model files on the first run. The check builds t
 
 Launch the built app again with `open .build/Lipcontext.app` from the repo. The app bundle includes the models locally. Keep it out of Git.
 
-1. Allow **Camera** for Lipcontext. Face the built-in camera in good lighting. Wait for **Ready** and check that both green contours follow your lips.
+1. Allow **Camera** for Lipcontext. Face the built-in camera in good lighting. Wait for **Ready** and check that the lip outline follows your lips. The side panels name the mouth shape, estimate its size in millimetres from an average iris, draw the mouth in 3D using the tracker's estimated depth, and show the exact picture the model reads. They are feedback only and do not change the captions. If **Camera** drops below 25 fps, add more light.
 2. Mouth a short phrase naturally. Try “I would love to hear from you.” Pause with your mouth still for about a second between phrases.
-3. Green text is a draft. White lines are completed guesses. **Copy** includes any visible draft. **Clear** also discards pending results. **Stop camera** releases the camera and stops system typing.
-4. For the original single-word experiment, open **Word lab**. Its text demo compares bat, pat and mat using the surrounding sentence.
+3. Grey text is a draft. White lines are completed guesses. **Copy** includes any visible draft. **Clear** also discards pending results. **Stop camera** releases the camera and stops system typing.
+4. To help tune Lipcontext to you, open **Practice** in the Mac app. It shows 100 short phrases. Press Space, mouth the phrase, press Space again, then Return to keep it. You can stop anytime and pick up where you left off.
+5. For the original single-word experiment, open **Word lab**. Its text demo compares bat, pat and mat using the surrounding sentence.
 
 ### Type in another Mac app
 
@@ -69,7 +70,7 @@ What I need
 
 ## Privacy and model terms
 
-Setup fetches assets from Google, Hugging Face and npm. The app runs inference locally, without uploading camera frames or transcripts. Video crops and examples stay in memory. Copying text puts it on your system clipboard.
+Setup fetches assets from Google, Hugging Face and npm. The app runs inference locally, without uploading camera frames or transcripts. Live video crops and Word lab examples stay in memory. Practice is the exception: each clip you keep is saved on this Mac in `~/Library/Application Support/Lipcontext/practice`. A clip holds small grayscale pictures of your mouth, the phrase and the frame times, with no sound or full-face video. **Delete all** on the Practice page removes them. Copying text puts it on your system clipboard.
 
 The [quantized Auto-AVSR checkpoint and vocabulary](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx) by eschmechel are derived from the LRS3 visual model by Ma et al. The model publisher specifies **research and non-commercial use only**. See the linked model card before use. The punctuation weights use the [quantized ONNX conversion](https://huggingface.co/olegphenomenon/bert-restore-punctuation-onnx). Model weights are downloaded separately and excluded from Git.
 
@@ -81,5 +82,7 @@ npm run models
 npm test
 npm start
 ```
+
+Run `npm run score` to score your Practice clips, or `npm run score -- <folder>` for another set. Past results are in [docs/scores.md](docs/scores.md). One phrase in five is marked `test`. Use those only for reporting, never for tuning.
 
 Open the local URL printed by Vite. Run `npm run build` to build both pages. On Mac, `./Start.command --check` runs the packaged WebKit app with simulated input. Serve the build at the site root on localhost or HTTPS. The Vite config enables cross-origin isolation for multi-threaded inference.

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lipcontext · Practice</title>
+    <link rel="stylesheet" href="/live.css" />
+    <link rel="stylesheet" href="/practice.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>Practice</strong>
+        <a href="/">← Live captions</a>
+      </header>
+      <div class="row">
+        <small>Mouth this phrase without using your voice</small>
+        <small id="count"></small>
+      </div>
+      <progress id="progress" max="100" value="0" aria-label="Phrases recorded"></progress>
+      <h1 id="phrase" aria-live="polite">&nbsp;</h1>
+      <div class="stage">
+        <video muted playsinline autoplay></video>
+        <canvas aria-hidden="true"></canvas>
+        <div id="state">Starting…</div>
+        <div id="guide" hidden>Look toward the camera</div>
+      </div>
+      <div class="controls">
+        <div class="group">
+          <button id="record" class="primary" disabled>Record</button>
+          <button id="keep" class="primary" hidden>Keep</button>
+          <button id="redo" hidden>Redo</button>
+        </div>
+        <button id="skip" disabled>Skip</button>
+      </div>
+      <p id="message" role="status">Starting camera…</p>
+      <footer class="row">
+        <span>Mouth clips are saved only on this Mac. No sound.</span>
+        <button id="delete" disabled>Delete all</button>
+      </footer>
+    </main>
+    <script type="module" src="/practice.js"></script>
+  </body>
+</html>

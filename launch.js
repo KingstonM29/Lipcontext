@@ -25,7 +25,7 @@ console.log(
     "   Press Control-C here to stop the server.",
 );
 const child = existsSync(chrome)
-  ? spawn(chrome, ["--app=" + url, "--window-size=780,880"], {
+  ? spawn(chrome, ["--app=" + url, "--window-size=1180,860"], {
       stdio: "ignore",
       detached: true,
     })

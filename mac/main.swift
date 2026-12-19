@@ -167,6 +167,9 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
             let text = data["text"] as? String ?? ""
             print(kind, text)
             guard kind == "checked" else { exit(1) }
+            if let ms = data["ms"] as? Int, let threads = data["threads"] as? Int {
+                print("Read a three second blank clip in \(ms) ms on \(threads) thread\(threads == 1 ? "" : "s").")
+            }
             guard typingCheck.verify(text) else {
                 print("Type at cursor check failed in the temporary note.")
                 exit(1)

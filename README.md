@@ -19,7 +19,7 @@ npm test
 ./Start.command
 ```
 
-Setup downloads about 440 MB of model files on the first run. The check builds the local app and tests its face tracker, decoder and context worker on synthetic inputs. It passes a finished caption through Type at cursor into a temporary, in-memory text view and checks spacing, lists, duplicate results, cursor movement and cancellation. This needs no Camera or Accessibility permission. Use the blank note test below to verify actual insertion in another app.
+Setup downloads about 900 MB of model files on the first run and keeps about 560 MB. The check builds the local app and tests its face tracker, decoder and context worker on synthetic inputs. It passes a finished caption through Type at cursor into a temporary, in-memory text view and checks spacing, lists, duplicate results, cursor movement and cancellation. This needs no Camera or Accessibility permission. Use the blank note test below to verify actual insertion in another app.
 
 Launch the built app again with `open .build/Lipcontext.app` from the repo. The app bundle includes the models locally. Keep it out of Git.
 
@@ -43,7 +43,7 @@ Use one clone on each computer. Before editing, check `git status` and run `git 
 
 ## Context and notes
 
-**Context correction** is on by default. The first reading appears immediately. A local English model checks ambiguous words against the surrounding phrase and up to 16 words from the previous two lines. For example, a close call between “bat” and “pat” can resolve differently in “In the dark cave, a bat flew past me” and “I gave my dog a pat on the head.” Hover over a dotted underline to see the original word. Switch context off to compare with the original words and basic punctuation.
+**Context correction** is on by default. The first reading appears immediately. A local English model checks ambiguous words against the surrounding phrase and up to 16 words from the previous two lines. For example, a close call between “bat” and “pat” can resolve differently in “In the dark cave, a bat flew past me” and “I gave my dog a pat on the head.” A finished phrase is read again as a whole sentence, so words can be added, removed or changed when you pause. A dotted underline marks a word the reader was not sure about or that context changed. Hover over it to see which. A wrong sentence can still read smoothly, so check underlined words before sending. Switch context off to see the quick reading with basic punctuation.
 
 For a shopping note, mouth “add these to what I need” and pause. Then mouth “lettuce tomatoes onion” without saying any punctuation. If those words are recognized, the note will read
 
@@ -63,8 +63,9 @@ What I need
 
 - [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) locates the eyes and lips. The overlay is drawn separately from the camera image. The input is an aligned, grayscale 88×88 mouth crop resampled to 25 frames per second.
 - Relative changes in mouth opening and width start a segment. After a short pre-roll, the app requests drafts about every 1.3 seconds while motion continues. Pauses close a phrase. Long stretches split after at most about seven seconds, which can cut words in half.
-- A browser worker runs [Auto-AVSR](https://github.com/mpc001/auto_avsr) through ONNX Runtime Web and decodes subword predictions with greedy CTC. Pending drafts are replaced with newer ones if decoding lags. Timing depends on your device. Facial motion can trigger false captions, and words with similar lip shapes are ambiguous.
-- With context enabled, a CTC prefix beam search keeps up to 20 visual hypotheses. It considers single-word substitutions in otherwise matching phrases, within 2.5 log-score units of the original. A separate worker checks up to three positions with [BERT](https://huggingface.co/Xenova/bert-base-uncased) and applies a capped language bonus. Only words represented by a single BERT token are eligible. BERT cannot add a missing word or select a word absent from the visual candidates. Plausible guesses can still be wrong.
+- A browser worker runs [Auto-AVSR](https://github.com/mpc001/auto_avsr) through ONNX Runtime Web and decodes subword predictions with greedy CTC for the grey draft. Pending drafts are replaced with newer ones if decoding lags. Timing depends on your device. Facial motion can trigger false captions, and words with similar lip shapes are ambiguous.
+- When a phrase ends, the model's own sentence decoder reads it again one word piece at a time. Each step weighs the lips and the words so far, a subword language model, and the CTC spelling, and keeps the ten best sentences. The graphs in `sentence/` hold no weights. Setup reads those from the [original checkpoint](https://huggingface.co/Amanvir/LRS3_V_WER19.1) and its [language model](https://huggingface.co/Amanvir/lm_en_subword) and stores them in 8 bits. If they cannot load, finished phrases use the quick reading.
+- With context enabled, competing sentences (or up to 20 CTC paths for a draft) are compared. The app considers single-word substitutions in otherwise matching phrases, within 2.5 log-score units of the original. A separate worker checks up to three positions with [BERT](https://huggingface.co/Xenova/bert-base-uncased) and applies a capped language bonus. Only words represented by a single BERT token are eligible. BERT cannot add a missing word or select a word absent from the visual candidates. Plausible guesses can still be wrong.
 - An [English punctuation model](https://huggingface.co/felflare/bert-restore-punctuation) supplies casing and punctuation using the same tokenizer. If this step fails, simple punctuation rules still work. The displayed decode time covers visual processing only.
 - The separate Word lab uses dynamic time warping on your examples and BERT to break close ties in a typed sentence.
 
@@ -72,7 +73,7 @@ What I need
 
 Setup fetches assets from Google, Hugging Face and npm. The app runs inference locally, without uploading camera frames or transcripts. Live video crops and Word lab examples stay in memory. Practice is the exception: each clip you keep is saved on this Mac in `~/Library/Application Support/Lipcontext/practice`. A clip holds small grayscale pictures of your mouth, the phrase and the frame times, with no sound or full-face video. **Delete all** on the Practice page removes them. Copying text puts it on your system clipboard.
 
-The [quantized Auto-AVSR checkpoint and vocabulary](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx) by eschmechel are derived from the LRS3 visual model by Ma et al. The model publisher specifies **research and non-commercial use only**. See the linked model card before use. The punctuation weights use the [quantized ONNX conversion](https://huggingface.co/olegphenomenon/bert-restore-punctuation-onnx). Model weights are downloaded separately and excluded from Git.
+The [quantized Auto-AVSR checkpoint and vocabulary](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx) by eschmechel are derived from the LRS3 visual model by Ma et al. The model publisher specifies **research and non-commercial use only**. See the linked model card before use. The punctuation weights use the [quantized ONNX conversion](https://huggingface.co/olegphenomenon/bert-restore-punctuation-onnx). The sentence decoder and language model weights come from the same research checkpoint, so treat them as non-commercial too. Model weights are downloaded separately and excluded from Git.
 
 ## Development
 
@@ -84,5 +85,7 @@ npm start
 ```
 
 Run `npm run score` to score your Practice clips, or `npm run score -- <folder>` for another set. Past results are in [docs/scores.md](docs/scores.md). One phrase in five is marked `test`. Use those only for reporting, never for tuning.
+
+`tools/sentence_graph.py` rebuilds the files in `sentence/`. You only need it to change the network layout.
 
 Open the local URL printed by Vite. Run `npm run build` to build both pages. On Mac, `./Start.command --check` runs the packaged WebKit app with simulated input. Serve the build at the site root on localhost or HTTPS. The Vite config enables cross-origin isolation for multi-threaded inference.

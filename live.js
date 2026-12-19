@@ -42,7 +42,11 @@ function send() {
   if (current || !queue.length) return;
   current = queue.shift();
   reader.postMessage(
-    { pixels: current.pixels, context: $("context").checked },
+    {
+      pixels: current.pixels,
+      final: current.final,
+      context: $("context").checked,
+    },
     [current.pixels.buffer],
   );
 }
@@ -90,11 +94,17 @@ reader.onmessage = ({ data }) => {
   if (data.ready) {
     ready = true;
     if (window.lipcontextCheck) {
+      if (!data.sentence) {
+        fail("Sentence reader unavailable. Run npm run models.");
+        return;
+      }
       checkTracker()
         .then(() =>
           reader.postMessage({
-            pixels: new Uint8Array(25 * 88 * 88),
+            pixels: new Uint8Array(75 * 88 * 88),
             context: true,
+            final: true,
+            check: true,
           }),
         )
         .catch((e) => post("error", { text: String(e) }));
@@ -114,7 +124,8 @@ reader.onmessage = ({ data }) => {
       true,
       (text, list) => {
         typing.finish(key, text, list);
-        post(text.includes("bat") ? "checked" : "error", { text });
+        const { ms, threads } = data;
+        post(text.includes("bat") ? "checked" : "error", { text, ms, threads });
       },
     );
     return;

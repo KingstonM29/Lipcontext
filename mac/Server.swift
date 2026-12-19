@@ -51,7 +51,8 @@ final class LocalAssets {
             let path = String(line[1].prefix { $0 != "?" })
             let types = ["js":"text/javascript", "mjs":"text/javascript", "html":"text/html",
                          "css":"text/css", "json":"application/json", "wasm":"application/wasm",
-                         "task":"application/octet-stream", "onnx":"application/octet-stream"]
+                         "task":"application/octet-stream", "onnx":"application/octet-stream",
+                         "bin":"application/octet-stream"]
             let file = root.appendingPathComponent(path == "/" ? "index.html" : String(path.dropFirst()))
             let type = types[file.pathExtension]
             let valid = path.hasPrefix("/") && !path.contains("..") && type != nil &&
@@ -61,6 +62,9 @@ final class LocalAssets {
                            "Content-Type: " + (type ?? "text/plain"),
                            "Content-Length: \(body?.count ?? 0)",
                            "Cross-Origin-Resource-Policy: same-origin",
+                           // Lets the models use more than one processor core.
+                           "Cross-Origin-Opener-Policy: same-origin",
+                           "Cross-Origin-Embedder-Policy: require-corp",
                            "X-Frame-Options: DENY", "Connection: close", "", ""]
             c.send(content: Data(headers.joined(separator:"\r\n").utf8), isComplete: false,
                    completion:.contentProcessed { error in

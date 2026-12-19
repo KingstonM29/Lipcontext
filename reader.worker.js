@@ -1,21 +1,42 @@
 import * as ort from "onnxruntime-web/wasm";
 import { beamSearch, alternatives } from "./candidates.js";
+import {
+  caption,
+  FEATURES,
+  loadSentence,
+  showFeatures,
+} from "./sentence-model.js";
 import { decode, PIXELS, SIDE } from "./speech.js";
 ort.env.wasm.wasmPaths = self.location.origin + "/wasm/";
 ort.env.wasm.numThreads = self.crossOriginIsolated
   ? Math.min(3, navigator.hardwareConcurrency || 1)
   : 1;
-let session, tokens;
+let session, tokens, sentence;
+async function load(path) {
+  const reply = await fetch("/models/" + path);
+  if (!reply.ok) throw Error("Missing " + path);
+  return new Uint8Array(await reply.arrayBuffer());
+}
 self.onmessage = async ({ data }) => {
   try {
     if (data.init) {
-      const base = "/models/speech/";
-      tokens = await (await fetch(base + "tokens.json")).json();
+      const options = { executionProviders: ["wasm"] };
+      tokens = await (await fetch("/models/speech/tokens.json")).json();
       session = await ort.InferenceSession.create(
-        base + "lipread_ctc.int8.onnx",
-        { executionProviders: ["wasm"] },
+        showFeatures(await load("speech/lipread_ctc.int8.onnx")),
+        options,
       );
-      self.postMessage({ ready: true });
+      // Quick drafts still work if the sentence reader cannot load.
+      try {
+        sentence = await loadSentence(
+          ort,
+          (name) => load("sentence/" + name),
+          options,
+        );
+      } catch (e) {
+        console.warn("Sentence reader unavailable", e);
+      }
+      self.postMessage({ ready: true, sentence: !!sentence });
       return;
     }
     const { pixels } = data;
@@ -28,18 +49,23 @@ self.onmessage = async ({ data }) => {
       SIDE,
       SIDE,
     ]);
-    const { log_probs } = await session.run({ video });
-    const text = decode(log_probs.data, tokens);
-    const slots =
-      data.context && text
-        ? alternatives(text, beamSearch(log_probs.data, tokens))
-        : [];
-    video.dispose();
-    log_probs.dispose();
+    const { log_probs, [FEATURES]: features } = await session.run({ video });
+    const visual = log_probs.data;
+    let result = { text: decode(visual, tokens), slots: [], unsure: [] };
+    // Drafts stay quick. A finished phrase is read again as a whole sentence.
+    // The self-test reads a blank clip, which has no draft.
+    const readable = result.text || data.check;
+    if (data.final && data.context && sentence && readable)
+      result = caption(
+        await sentence({ visual, features: features.data, tokens }),
+      );
+    else if (data.context && result.text)
+      result.slots = alternatives(result.text, beamSearch(visual, tokens));
+    for (const tensor of [video, log_probs, features]) tensor.dispose();
     self.postMessage({
-      text,
-      slots,
+      ...result,
       ms: Math.round(performance.now() - start),
+      threads: ort.env.wasm.numThreads,
     });
   } catch (e) {
     self.postMessage({ error: e.message || String(e) });

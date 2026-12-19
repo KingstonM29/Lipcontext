@@ -1,6 +1,6 @@
-# Sentence reader: design and handoff
+# Sentence reader: design
 
-Status: approach approved by Kingston on 2026-12-18. Nothing in the app has been built yet.
+Status: approach approved and built on 2026-12-18. Not yet tested on silent mouthing with a real camera.
 
 ## Goal
 Mouth a natural sentence and have the words worked out from how they fit together, well enough to type at the cursor in Notes or Messages. Add clearer mouth-shape lines. Then push to `main` so the MacBook can pull and test.
@@ -32,13 +32,14 @@ The published 19.1% was not reproduced on these clips. Times were about 115-260 
 - Mouth shapes: the bundled MediaPipe Face Landmarker can output blendshapes. Use them for clearer lines and a live label (closed, rounded, wide, open).
 - Show camera frame rate: the model card reports 38% / 48% / 60% WER at 25 / 15 / 10 fps.
 
-## Build notes
-- Weights: `Amanvir/LRS3_V_WER19.1` @ c0b413f (1.0 GB, only `decoder.*` needed) and `Amanvir/lm_en_subword` @ f4e39b6 (215 MB). Research and non-commercial use only. Keep weights out of Git.
-- The shipped encoder must also output `/encoder/after_norm/LayerNormalization_output_0` for the decoder to read.
-- Open: how the MacBook gets a converted, quantized decoder (convert during setup, or host it).
-- Reference decoder and search: `work/sentence-eval/joint.py` in the Codex project folder on the Mac mini. Its paths point at a temporary folder and need changing.
+## Result
+- 400 held-out clips: 29.7% of words wrong before, 25.7% after (see `docs/scores.md`).
+- Chromium on the M6 Mac mini: final text 0.4 to 1.7 s after a 1 to 5 s phrase, 0.1 to 0.5 s more than the quick reading.
+- The Mac app was limited to one thread. Cross-origin isolation headers cut a three second blank clip from 2.5 s to 1.2 s.
+- The doubt underline marks 22% of words and catches 56% of wrong ones on the tuning clips.
+- Mouth shapes come from the practice-and-scoring work, which names them from tracked lip distances rather than blendshapes.
 
-## Next steps
-1. Extend `joint.py` to all 661 clips. Tune beam size and weights on one half and score on the other. Also try averaging each clip with its mirror image.
-2. Export and quantize the decoder, then time it in the Mac app's WebKit view.
-3. Connect it to final phrases, add mouth shapes, test, push to `main`.
+## Next
+1. Score Practice recordings of silent mouthing from the MacBook.
+2. Let Kingston tap a doubted word to pick another.
+3. Tune to Kingston's recordings, kept only if the score improves.

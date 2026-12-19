@@ -31,3 +31,8 @@ echo "da02d72ee472eb3d7d50f7dd309bfe81973acb4cac8bb770dd86aa97872f195b  $speech/
 echo "Checking English punctuation model (111 MB on first run)"
 fetch https://huggingface.co/olegphenomenon/bert-restore-punctuation-onnx/resolve/29913fbe6fbdfa876c45be28190543bb9c223d3e/model_quantized.onnx public/models/punct.onnx
 echo "b80dc24b0744af96eafd426a1f396388923b9c9a7bff5e261a429c35f34be6c9  public/models/punct.onnx" | shasum -a 256 -c -
+
+echo "Checking sentence reader (non-commercial research only)"
+echo "First run downloads about 480 MB and keeps 120 MB."
+node tools/sentence-weights.js public/models/sentence
+cp sentence/*.onnx public/models/sentence/

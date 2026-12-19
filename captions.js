@@ -1,4 +1,13 @@
 import { note, formatWords } from "./notes.js";
+// What to say when the pointer rests on each word.
+export function hints(original, shown, unsure = []) {
+  const before = original.split(" ");
+  return shown.split(" ").map((word, i) => {
+    if (word !== before[i]) return "Original: " + before[i];
+    return unsure.includes(i) ? "Not sure about this word" : null;
+  });
+}
+
 // Render visual results immediately. A separate worker can refine a line
 // without delaying the next camera window or replacing a newer draft.
 export function captions(toggle, status, final, draft, paper) {
@@ -27,21 +36,20 @@ export function captions(toggle, status, final, draft, paper) {
         line.node.textContent = line.note.text + (line.final ? "\n" : "");
       return;
     }
-    const raw = line.text.split(" ");
     const text = toggle.checked ? line.revised : line.text;
     const words = formatWords(
       text,
       toggle.checked ? line.tags : [],
       line.final,
     );
-    const revised = text.split(" ");
+    const notes = hints(line.text, text, line.unsure);
     words.forEach((word, i) => {
       if (i) line.node.append(" ");
-      if (raw[i] === revised[i]) line.node.append(word);
+      if (!notes[i]) line.node.append(word);
       else {
         const mark = document.createElement("mark");
         mark.textContent = word;
-        mark.title = "Original: " + raw[i];
+        mark.title = notes[i];
         line.node.append(mark);
       }
     });
@@ -69,7 +77,7 @@ export function captions(toggle, status, final, draft, paper) {
     else
       status.textContent = basic
         ? "Context on · Basic punctuation"
-        : "Context on · Underlined words changed";
+        : "Context on · Check underlined words";
   }
   function pump() {
     if (ready && !current && queue.length) {
@@ -141,6 +149,7 @@ export function captions(toggle, status, final, draft, paper) {
           text: data.text,
           revised: data.text,
           slots: data.slots || [],
+          unsure: data.unsure,
           note: note(data.text, listing),
           history: lines
             .slice(-2)

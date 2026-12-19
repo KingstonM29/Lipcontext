@@ -1,6 +1,7 @@
 // Run the sentence decoder and language model. ort and load are passed in so
 // the app and the scoring tool use the same code.
 import { alternatives } from "./candidates.js";
+import { choices } from "./choices.js";
 import { search, words } from "./sentence.js";
 
 export const FEATURES = "/encoder/after_norm/LayerNormalization_output_0";
@@ -22,14 +23,21 @@ export function showFeatures(model) {
 // On the tuning clips this marks 22% of words and catches 56% of the wrong ones.
 const DOUBT = 0.6;
 
-export function caption(readings) {
+// spellings are the quick reader's paths. They only add choices for fixing a
+// word by hand: on the tuning clips the right word is offered more often.
+export function caption(readings, spellings = []) {
   const paths = readings.map(({ score, words }) => ({
     score: Math.round(score * 1000) / 1000,
     text: words.map((w) => w.word).join(" "),
   }));
   const text = paths[0]?.text ?? "";
+  const spelled = spellings.map((path) => ({
+    text: path.text,
+    score: paths[0]?.score - 1 + path.score - spellings[0].score,
+  }));
   return {
     text,
+    choices: paths.length ? choices([...paths, ...spelled]) : [],
     slots: alternatives(text, paths).map(({ index, options }) => ({
       index,
       options: options.map(({ word, gap }) => ({

@@ -58,6 +58,7 @@ self.onmessage = async ({ data }) => {
     if (data.final && data.context && sentence && readable)
       result = caption(
         await sentence({ visual, features: features.data, tokens }),
+        beamSearch(visual, tokens, 40),
       );
     else if (data.context && result.text)
       result.slots = alternatives(result.text, beamSearch(visual, tokens));

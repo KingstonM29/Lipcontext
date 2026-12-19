@@ -1,3 +1,4 @@
+import { applyFixes } from "./choices.js";
 import { note, formatWords } from "./notes.js";
 // What to say when the pointer rests on each word.
 export function hints(original, shown, unsure = []) {
@@ -10,7 +11,7 @@ export function hints(original, shown, unsure = []) {
 
 // Render visual results immediately. A separate worker can refine a line
 // without delaying the next camera window or replacing a newer draft.
-export function captions(toggle, status, final, draft, paper) {
+export function captions(toggle, status, final, draft, paper, fixer) {
   const worker = new Worker(new URL("./context.worker.js", import.meta.url), {
     type: "module",
   });
@@ -37,23 +38,57 @@ export function captions(toggle, status, final, draft, paper) {
       return;
     }
     const text = toggle.checked ? line.revised : line.text;
+    const shown = text.split(" ");
+    const notes = hints(line.text, text, line.unsure);
+    const kept = shown.map((_, i) => i).filter((i) => line.fixes.get(i) !== "");
+    if (!kept.length) return;
+    // A typed fix can hold spaces. Keep it as one word while formatting.
     const words = formatWords(
-      text,
-      toggle.checked ? line.tags : [],
+      kept
+        .map((i) => (line.fixes.get(i) ?? shown[i]).replaceAll(" ", "\u00a0"))
+        .join(" "),
+      toggle.checked ? kept.map((i) => line.tags[i]) : [],
       line.final,
     );
-    const notes = hints(line.text, text, line.unsure);
-    words.forEach((word, i) => {
-      if (i) line.node.append(" ");
-      if (!notes[i]) line.node.append(word);
-      else {
-        const mark = document.createElement("mark");
-        mark.textContent = word;
-        mark.title = notes[i];
-        line.node.append(mark);
+    kept.forEach((i, at) => {
+      if (at) line.node.append(" ");
+      const doubted = notes[i] && !line.fixes.has(i);
+      const node = document.createElement(doubted ? "mark" : "span");
+      node.textContent = words[at].replaceAll("\u00a0", " ");
+      if (doubted) node.title = notes[i];
+      if (line.final) {
+        node.className = "word";
+        if (doubted) {
+          node.tabIndex = 0;
+          node.setAttribute("role", "button");
+        }
+        node.onclick = () => fix(line, i, shown[i], node);
+        node.onkeydown = (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          node.onclick();
+        };
       }
+      line.node.append(node);
     });
     if (line.final) line.node.append("\n");
+  }
+  // Offer what else the lips could have said. Only the caption changes, not
+  // text already typed into another app.
+  function fix(line, i, shown, node) {
+    if (document.body.classList.contains("dictating")) return;
+    if (!getSelection().isCollapsed) return;
+    const now = line.fixes.get(i) ?? shown;
+    const words = [shown, line.text.split(" ")[i], ...(line.choices[i] ?? [])];
+    fixer.open(
+      node,
+      [...new Set(words)].filter((word) => word !== now),
+      (word) => {
+        if (word === shown) line.fixes.delete(i);
+        else line.fixes.set(i, word);
+        display(line);
+      },
+    );
   }
   function complete(line) {
     if (!line?.done) return;
@@ -77,7 +112,7 @@ export function captions(toggle, status, final, draft, paper) {
     else
       status.textContent = basic
         ? "Context on · Basic punctuation"
-        : "Context on · Check underlined words";
+        : "Context on · Tap a word to fix it";
   }
   function pump() {
     if (ready && !current && queue.length) {
@@ -150,11 +185,14 @@ export function captions(toggle, status, final, draft, paper) {
           revised: data.text,
           slots: data.slots || [],
           unsure: data.unsure,
+          choices: data.choices || [],
+          tags: [],
+          fixes: new Map(),
           note: note(data.text, listing),
           history: lines
             .slice(-2)
             .filter((l) => !l.note && l.text !== data.text)
-            .map((l) => l.text)
+            .map((l) => applyFixes(l.text, l.fixes))
             .join(". "),
         };
         if (isFinal) {
@@ -176,6 +214,7 @@ export function captions(toggle, status, final, draft, paper) {
       pump();
     },
     clear() {
+      fixer.close();
       if (current) current.valid = false;
       setList(false);
       lines = [];

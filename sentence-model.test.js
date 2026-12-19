@@ -31,8 +31,24 @@ test("the best sentence carries lookalike words and the ones it doubts", () => {
     text: "i saw a pat",
     slots: [{ index: 3, options: [{ word: "bat", gap: 0.4 }] }],
     unsure: [3],
+    choices: [[], [], ["was"], ["bat", "at"]],
   });
 });
 test("no reading means no words", () => {
-  assert.deepEqual(caption([]), { text: "", slots: [], unsure: [] });
+  assert.deepEqual(caption([]), {
+    text: "",
+    slots: [],
+    unsure: [],
+    choices: [],
+  });
+});
+test("quick spellings add choices without changing the sentence", () => {
+  const read = [{ score: -1, words: [{ word: "pat", sure: 0.3 }] }];
+  const data = caption(read, [
+    { text: "mat", score: -4 },
+    { text: "bat", score: -5 },
+  ]);
+  assert.equal(data.text, "pat");
+  assert.deepEqual(data.choices, [["mat", "bat"]]);
+  assert.deepEqual(data.slots, []);
 });

@@ -1,5 +1,6 @@
 import { dictation, post } from "./dictation.js";
 import { captions } from "./captions.js";
+import { makeFixer } from "./fix.js";
 import { makeCropper } from "./mouth.js";
 import { rate } from "./practice-take.js";
 import { Segmenter, resample } from "./speech.js";
@@ -16,6 +17,7 @@ const transcript = captions(
   $("final"),
   $("draft"),
   $("paper"),
+  makeFixer($("fix")),
 );
 const video = document.querySelector("video");
 const ctx = $("overlay").getContext("2d");

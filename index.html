@@ -103,6 +103,14 @@
       <footer>
         Video only · Processed on this device · Experimental English captions
       </footer>
+      <div id="fix" role="dialog" aria-label="Fix this word" hidden>
+        <div id="fixOptions"></div>
+        <form>
+          <input aria-label="Type the word" placeholder="Type the word" maxlength="40" autocomplete="off" />
+          <button>Use</button>
+        </form>
+        <button id="fixRemove" type="button">Remove word</button>
+      </div>
     </main>
     <script type="module" src="/live.js"></script>
   </body>

@@ -12,6 +12,7 @@
     "start": "vite --host 127.0.0.1",
     "models": "bash setup.sh",
     "test": "node --test",
+    "score": "node tools/score.js",
     "build": "vite build"
   }
 }

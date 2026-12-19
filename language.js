@@ -5,15 +5,20 @@ import {
 } from "@huggingface/transformers";
 env.allowRemoteModels = false;
 env.allowLocalModels = true;
-env.backends.onnx.wasm.wasmPaths = location.origin + "/wasm/";
-env.backends.onnx.wasm.numThreads = 1;
+// The scoring command loads the same model files in Node.
+const browser = typeof location !== "undefined";
+if (browser) {
+  env.backends.onnx.wasm.wasmPaths = location.origin + "/wasm/";
+  env.backends.onnx.wasm.numThreads = 1;
+} else
+  env.localModelPath = new URL("./public/models/", import.meta.url).pathname;
 const id = "Xenova/bert-base-uncased";
 let tokenizer, model;
 export async function prepare() {
   tokenizer ??= await AutoTokenizer.from_pretrained(id);
   model ??= await AutoModelForMaskedLM.from_pretrained(id, {
     dtype: "q8",
-    device: "wasm",
+    device: browser ? "wasm" : "cpu",
   });
 }
 export async function predict(sentence, words, skipUnsupported = false) {

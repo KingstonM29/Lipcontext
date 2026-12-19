@@ -19,6 +19,7 @@ export default defineConfig({
         live: "index.html",
         lab: "lab.html",
         practice: "practice.html",
+        calibrate: "calibrate.html",
       },
     },
   },

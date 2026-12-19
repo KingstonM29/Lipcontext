@@ -1,6 +1,6 @@
 import { INNER, OUTER } from "./mouth.js";
 import { makeMesh } from "./mesh.js";
-import { Neutral, SHAPES, measure, shape } from "./shapes.js";
+import { Neutral, SHAPES, Scale, measure, shape } from "./shapes.js";
 import { SIDE } from "./speech.js";
 
 const LINE = "#ffffff",
@@ -13,7 +13,11 @@ const pencil = (id) => $(id).getContext("2d");
 
 // Draws the camera guides and the mouth panels. It only reads landmarks and
 // the model's picture, so it cannot change what gets recognized.
+// Mouth sizes show tenths: they move by only a few millimetres.
+const SIZES = { open: 1, width: 1, nose: 0, cheeks: 0, jaw: 0, eyes: 0 };
+
 export function makeView(stage, lens, ctx, edges) {
+  let scale = new Scale();
   const mesh = makeMesh($("mesh"), edges),
     model = pencil("model"),
     trace = pencil("trace");
@@ -32,21 +36,22 @@ export function makeView(stage, lens, ctx, edges) {
       return [id, row];
     }),
   );
-  let zoom, neutral, history, shown, size;
+  let view, zoom, neutral, history, shown, size;
   clear();
 
   function clear() {
+    view = [];
     zoom = null;
     neutral = new Neutral();
     history = [];
     shown = 0;
     mesh?.clear();
     size = {};
-    lens.style.transform = "";
+    lens.removeAttribute("style");
     for (const c of [ctx, model, trace])
       c.clearRect(0, 0, c.canvas.width, c.canvas.height);
     for (const row of rows.values()) row.classList.remove("on");
-    for (const id of ["openSize", "widthSize", "fps"]) $(id).textContent = "–";
+    for (const id of [...Object.keys(SIZES).map((key) => key + "Size"), "fps"]) $(id).textContent = "–";
     $("fps").classList.remove("low");
   }
 
@@ -55,16 +60,27 @@ export function makeView(stage, lens, ctx, edges) {
     const W = stage.clientWidth,
       H = stage.clientHeight,
       fit = Math.max(W / w, H / h);
-    const at = (id) => [
-      W - ((face[id].x * w - w / 2) * fit + W / 2),
-      (face[id].y * h - h / 2) * fit + H / 2,
-    ];
-    const [a, b, nose] = [at(33), at(263), at(2)];
+    // The whole picture sits behind the stage, so any part can be centered.
+    if (W !== view[0] || H !== view[1]) {
+      view = [W, H];
+      zoom = null;
+      lens.style.width = w * fit + "px";
+      lens.style.height = h * fit + "px";
+    }
+    const at = (id) => [(1 - face[id].x) * w * fit, face[id].y * h * fit];
+    const [a, b, center] = [at(33), at(263), at(164)];
     const eyes = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    const scale = Math.min(3, Math.max(1, (0.36 * Math.min(W, H)) / eyes));
-    const edge = (length, center) =>
-      Math.min(0, Math.max(length * (1 - scale), length / 2 - center * scale));
-    const next = [scale, edge(W, nose[0]), edge(H, nose[1])];
+    const enlarge = Math.min(3, Math.max(1, (0.42 * Math.min(W, H)) / eyes));
+    const place = (stage, picture, middle) =>
+      Math.min(
+        0,
+        Math.max(stage - picture * enlarge, stage / 2 - middle * enlarge),
+      );
+    const next = [
+      enlarge,
+      place(W, w * fit, center[0]),
+      place(H, h * fit, center[1]),
+    ];
     zoom = next.map((value, i) => mix(zoom?.[i], value, 0.08));
     lens.style.transform = `translate(${zoom[1]}px,${zoom[2]}px) scale(${zoom[0]})`;
     return 1 / (fit * zoom[0]); // Camera pixels in one screen pixel
@@ -124,7 +140,7 @@ export function makeView(stage, lens, ctx, edges) {
       line([...OUTER.slice(10), OUTER[0]].map(p), LINE, 1.8);
       line([...INNER, INNER[0]].map(p), LINE, 1.5);
     }
-    if (guides && size.openMm != null) {
+    if (guides && size.open != null) {
       // The canvas is mirrored with the video, so flip the text back.
       const [x, y] = p(291);
       ctx.save();
@@ -135,7 +151,7 @@ export function makeView(stage, lens, ctx, edges) {
       ctx.lineWidth = 4;
       ctx.strokeStyle = "#000000cc";
       ctx.fillStyle = "#fff";
-      const text = `${Math.round(size.widthMm)} × ${Math.round(size.openMm)} mm`;
+      const text = `${size.width.toFixed(1)} × ${size.open.toFixed(1)} mm`;
       ctx.strokeText(text, 0, 26);
       ctx.fillText(text, 0, 26);
       ctx.restore();
@@ -181,9 +197,11 @@ export function makeView(stage, lens, ctx, edges) {
     }
     const m = measure(face, w, h);
     neutral.push(m.width);
-    // Iris size jitters by a pixel, so ease the numbers people read.
-    for (const key of ["openMm", "widthMm"])
-      size[key] = m[key] == null ? null : mix(size[key], m[key], 0.3);
+    if (!m.turned) scale.push(m.eyesByIris);
+    // Widths read short on a turned head, so show nothing instead.
+    const mm = m.turned ? null : scale.eyeMm;
+    for (const key in SIZES)
+      size[key] = mm && (key === "eyes" ? mm : m[key] * mm);
     overlay(face, w, h, frameFace(face, w, h), options);
     if (frame) showPicture(frame.pixels);
     mesh?.update(face, w, h, time);
@@ -194,11 +212,17 @@ export function makeView(stage, lens, ctx, edges) {
     for (const [id, row] of rows) row.classList.toggle("on", id === current);
     if (time - shown < 150) return;
     shown = time;
-    const mm = (value) => (value == null ? "–" : Math.round(value) + " mm");
-    $("openSize").textContent = mm(size.openMm);
-    $("widthSize").textContent = mm(size.widthMm);
+    for (const [key, digits] of Object.entries(SIZES))
+      $(key + "Size").textContent =
+        size[key] == null ? "–" : size[key].toFixed(digits) + " mm";
+    $("scaleNote").textContent = m.turned
+      ? "Face the camera to measure."
+      : scale.calibrated
+        ? "Calibrated to you."
+        : "Estimated scale.";
     $("fps").textContent = fps ? fps + " fps" : "–";
     $("fps").classList.toggle("low", !!fps && fps < 25);
   }
-  return { update, clear };
+  const calibrate = (eyeMm) => (scale = new Scale(eyeMm));
+  return { update, clear, calibrate };
 }

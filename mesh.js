@@ -72,7 +72,9 @@ void main() {
   float key = max(0.0, dot(d, normalize(vec3(-0.5, 0.7, 0.75))));
   float rim = pow(1.0 - abs(d.z), 2.0) * 0.22;
   float shine = pow(max(0.0, dot(d, normalize(vec3(-0.2, 0.45, 1.0)))), 24.0) * 0.28 * l.x;
-  float light = (0.1 + 0.62 * key + rim) * mix(0.72, 1.12, l.x) + shine;
+  // Light from below too, or the underside of the top lip looks like a gap.
+  float fill = max(0.0, dot(d, normalize(vec3(0.35, -0.8, 0.6))));
+  float light = (0.16 + 0.5 * key + 0.34 * fill + rim) * mix(0.72, 1.2, l.x) + shine;
   vec3 color = mix(vec3(light), vec3(1.0), line);
   gl_FragColor = vec4(mix(back, color, l.y), 1.0);
 }`;
@@ -210,7 +212,7 @@ export function makeMesh(canvas, edges) {
     }
     gl.viewport(0, 0, W, H);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const size = 1.7 * Math.min(1, W / H);
+    const size = 1.42 * Math.min(1, W / H);
     gl.uniform2f(scale, (size * H) / W, size);
     gl.uniform2f(turn, yaw, pitch);
     setPoints(points);

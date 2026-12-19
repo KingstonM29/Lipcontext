@@ -3,6 +3,7 @@ import { captions } from "./captions.js";
 import { makeCropper } from "./mouth.js";
 import { rate } from "./practice-take.js";
 import { Segmenter, resample } from "./speech.js";
+import { loadEyeMm } from "./settings.js";
 import { createTracker, MESH_EDGES } from "./tracker.js";
 import { makeView } from "./view.js";
 
@@ -19,6 +20,7 @@ const transcript = captions(
 const video = document.querySelector("video");
 const ctx = $("overlay").getContext("2d");
 const view = makeView($("stage"), $("lens"), ctx, MESH_EDGES);
+loadEyeMm().then((eyeMm) => eyeMm && view.calibrate(eyeMm));
 let recent = [];
 const segment = new Segmenter();
 const reader = new Worker(new URL("./reader.worker.js", import.meta.url), {

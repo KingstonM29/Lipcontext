@@ -1,0 +1,45 @@
+.stage {
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+#photo {
+  object-fit: cover;
+}
+.handle {
+  position: absolute;
+  width: 44px;
+  height: 120px;
+  margin: -60px 0 0 -22px;
+  padding: 0;
+  background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat;
+  border-radius: 0;
+  cursor: ew-resize;
+  touch-action: none;
+  filter: drop-shadow(0 0 1px #000);
+}
+.handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border-radius: 50%;
+  background: #fff;
+}
+.stage #loupe {
+  inset: 14px 14px auto auto;
+  width: 120px;
+  height: 120px;
+  border: 1px solid #fff;
+  border-radius: 12px;
+  transform: none;
+}
+#message {
+  min-height: 2.9em;
+  font-size: 17px;
+}
+#result {
+  font-size: 17px;
+}

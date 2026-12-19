@@ -30,6 +30,10 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         config.userContentController.addScriptMessageHandler(
             PracticeBridge(store:checking ? practiceCheck : .standard(),origin:{[weak self] in self?.origin}),
             contentWorld:.page,name:"practice")
+        if checking {UserDefaults().removePersistentDomain(forName:"lipcontext-check")}
+        config.userContentController.addScriptMessageHandler(
+            SettingsBridge(defaults:checking ? UserDefaults(suiteName:"lipcontext-check")! : .standard,
+                           origin:{[weak self] in self?.origin}),contentWorld:.page,name:"settings")
         if checking {
             config.userContentController.addUserScript(WKUserScript(source:"window.lipcontextCheck=true",injectionTime:.atDocumentStart,forMainFrameOnly:true))
             DispatchQueue.main.asyncAfter(deadline:.now()+100){print("Self-test timed out");exit(1)}
@@ -112,7 +116,7 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
     }
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
         guard let url=action.request.url, url.scheme=="http",url.host=="127.0.0.1",url.port==origin?.port,
-              ["/","/lab.html","/practice.html"].contains(url.path),action.targetFrame?.isMainFrame==true
+              ["/","/lab.html","/practice.html","/calibrate.html"].contains(url.path),action.targetFrame?.isMainFrame==true
         else {decisionHandler(.cancel);return}
         pause()
         button.isEnabled=false
@@ -122,8 +126,13 @@ final class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
     func checkPracticePage(){
         func finish(_ error:String?){
             try? practiceCheck.deleteAll()
+            UserDefaults().removePersistentDomain(forName:"lipcontext-check")
             print(error.map{"Practice page check failed: "+$0} ?? "Practice page passed. Only that page can reach recordings.")
             exit(error == nil ? 0 : 1)
+        }
+        web.callAsyncJavaScript(SettingsBridge.checkScript,arguments:[:],in:nil,in:.page){ result in
+            guard case .success(let value)=result,value as? String == "passed" else {finish("calibration: \(result)");return}
+            print("Calibration storage passed.")
         }
         web.callAsyncJavaScript(PracticeStore.blockedScript,arguments:[:],in:nil,in:.page){ result in
             guard case .success(let value)=result,value as? String == "blocked" else {finish("live page was not blocked");return}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lipcontext · Calibrate</title>
+    <link rel="stylesheet" href="/live.css" />
+    <link rel="stylesheet" href="/practice.css" />
+    <link rel="stylesheet" href="/calibrate.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>Calibrate</strong>
+        <a href="/">← Live captions</a>
+      </header>
+      <p id="message" role="status">Starting camera…</p>
+      <div class="stage" id="stage">
+        <video muted playsinline autoplay></video>
+        <canvas id="photo" hidden></canvas>
+        <button class="handle" id="left" hidden aria-label="Left edge of the card. Use the arrow keys to adjust."></button>
+        <button class="handle" id="right" hidden aria-label="Right edge of the card. Use the arrow keys to adjust."></button>
+        <canvas id="loupe" width="240" height="240" hidden aria-hidden="true"></canvas>
+      </div>
+      <div class="controls">
+        <div class="group">
+          <button id="capture" class="primary" disabled>Take picture</button>
+          <button id="save" class="primary" hidden>Save</button>
+          <button id="retake" hidden>Retake</button>
+        </div>
+        <strong id="result"></strong>
+      </div>
+      <footer class="row">
+        <span>Every bank card is 85.6 mm wide. The picture is never saved.</span>
+      </footer>
+    </main>
+    <script type="module" src="/calibrate.js"></script>
+  </body>
+</html>

@@ -38,12 +38,21 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
         config.userContentController.addScriptMessageHandler(
             PracticeBridge(store:checking ? practiceCheck : .standard(),origin:{[weak self] in self?.origin}),
             contentWorld:.page,name:"practice")
+        let flareRoot = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Lipcontext/flare")
+        let checkRoot = checking ? ProcessInfo.processInfo.environment["LIPCONTEXT_CHECK_FLARE"] : nil
+        config.userContentController.addScriptMessageHandler(
+            FlareBridge(root: checkRoot.map { URL(fileURLWithPath: $0) } ?? flareRoot,
+                        origin: {[weak self] in self?.origin}), contentWorld:.page, name:"flare")
         if checking {UserDefaults().removePersistentDomain(forName:"lipcontext-check")}
         config.userContentController.addScriptMessageHandler(
             SettingsBridge(defaults:checking ? UserDefaults(suiteName:"lipcontext-check")! : .standard,
                            origin:{[weak self] in self?.origin}),contentWorld:.page,name:"settings")
         if checking {
             config.userContentController.addUserScript(WKUserScript(source:"window.lipcontextCheck=true",injectionTime:.atDocumentStart,forMainFrameOnly:true))
+            if checkRoot != nil {
+                config.userContentController.addUserScript(WKUserScript(source:"window.checkFlare=true",injectionTime:.atDocumentStart,forMainFrameOnly:true))
+            }
             DispatchQueue.main.asyncAfter(deadline:.now()+100){print("Self-test timed out");exit(1)}
         }
         web=WKWebView(frame:.zero,configuration:config)

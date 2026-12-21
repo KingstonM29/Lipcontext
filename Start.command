@@ -9,6 +9,7 @@ fi
 if [ ! -x node_modules/.bin/vite ]; then
   npm ci --ignore-scripts
 fi
+if [ "${1:-}" = "--flare" ]; then bash tools/setup-flare.sh; fi
 npm run models
 npm run build
 if [ "$(uname -s)" = Darwin ] && [ "${1:-}" != "--browser" ]; then

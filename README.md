@@ -30,6 +30,14 @@ The last command installs the app in **Applications**. Open it from there next t
 5. Open **Your phrases** and add sentences you say often, one per line. When you mouth one, the app checks this list before guessing freely. It uses a saved sentence only when your lips fit it nearly as well as the best free reading and clearly better than the others. The list stays on this Mac.
 6. For the original single-word experiment, open **Word lab**. Its text demo compares bat, pat and mat using the surrounding sentence.
 
+### Try two pretrained sentence readers on Apple silicon
+
+For fewer manual corrections, quit Lipcontext completely and run `./Start.command --flare` from the repo once. This needs Python 3.11–3.14 with pip and venv, in addition to the standard Mac setup. Set `PYTHON=python3.13` before the command if needed. Allow about 6 GB of extra disk space. The optional setup downloads the 4.85 GB [FLARE Large Transformer checkpoint](https://huggingface.co/Anony94/FLARE-checkpoints), verifies its SHA-256 and sets up an isolated PyTorch runtime. It tests the weights before opening the app.
+
+Keep **Context correction** and **FLARE Large** on. Wait for **Two models · Final captions**, mouth a sentence naturally and pause. Auto-AVSR produces the quick draft. On a pause the app weighs complete sentences from both readers and checks context. Look for **FLARE + Auto** beside the finished caption time. Saved phrase matches still take priority. Learning from corrections is optional. You can switch FLARE off to free memory or compare the original reader. The Mac remembers this switch. Use the installed app on later launches.
+
+The second reader runs on the CPU. It receives the same 88 × 88 mouth crops over a private local pipe and requires no sound or full-face recordings. The original reader stays available during loading or if the second model fails. The browser version uses Auto-AVSR only. The optional runtime and model live under `~/Library/Application Support/Lipcontext/flare`, separate from Practice and your learning profile. See [model comparison and limitations](docs/scores.md#two-pretrained-readers).
+
 ### Teach Lipcontext your words
 
 1. Complete **Face calibration** and **Calibrate movements** once. The Mac app remembers both. Repeat after changing cameras or zoom. Use **Reset** to remove the saved calibration.
@@ -86,6 +94,8 @@ What I need
 Setup fetches assets from Google, Hugging Face and npm. The app runs inference locally, without uploading camera frames or transcripts. Live video crops and Word lab examples stay in memory. Calibration measurements and optional learned examples stay in Mac app settings or, in browser mode, site storage. Learned examples contain the confirmed word, any original misreading, a compressed numerical representation of the visual model output and optional movement measurements. Treat these as personal data. They do not sync via Git.
 
 In Practice, each clip you keep is saved on this Mac in `~/Library/Application Support/Lipcontext/practice`. A clip holds small grayscale pictures of your mouth, the phrase and the frame times, with no sound or full-face video. **Delete all** on the Practice page removes them. Your phrases are saved in this Mac's app settings. Copying text puts it on your system clipboard.
+
+The optional [FLARE code](https://github.com/jxzhanggg/FLARE) has an [MIT notice](docs/FLARE-LICENSE.txt). The authors list the [model weights](https://huggingface.co/Anony94/FLARE-checkpoints) under CC BY-NC 4.0. The app downloads weights separately.
 
 The [quantized Auto-AVSR checkpoint and vocabulary](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx) by eschmechel are derived from the LRS3 visual model by Ma et al. The model publisher specifies **research and non-commercial use only**. See the linked model card before use. The punctuation weights use the [quantized ONNX conversion](https://huggingface.co/olegphenomenon/bert-restore-punctuation-onnx). The sentence decoder and language model weights come from the same research checkpoint, so treat them as non-commercial too. Model weights are downloaded separately and excluded from Git.
 

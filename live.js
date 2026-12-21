@@ -1,4 +1,5 @@
 import { dictation, post } from "./dictation.js";
+import { flarePanel } from "./flare.js";
 import { learningPanel } from "./learning.js";
 import { captions } from "./captions.js";
 import { makeFixer } from "./fix.js";
@@ -12,6 +13,7 @@ import { makeView } from "./view.js";
 const typing = dictation(post);
 let phrase;
 const $ = (id) => document.getElementById(id);
+const flare = flarePanel($("flare"), $("flareState"));
 const learning = learningPanel(
   $("learn"),
   $("learnState"),
@@ -52,10 +54,14 @@ const state = (text) => ($("state").textContent = text);
 function send() {
   if (current || !queue.length) return;
   current = queue.shift();
+  current.started = performance.now();
+  if (current.final && $("context").checked)
+    current.second = flare.read(current.pixels);
   reader.postMessage(
     {
       pixels: current.pixels,
       motion: current.motion,
+      combine: !!current.second,
       final: current.final,
       context: $("context").checked,
     },
@@ -99,7 +105,7 @@ function fail(message) {
 }
 reader.onerror = () =>
   fail("Decoder unavailable. Run npm run models and reopen Lipcontext.");
-reader.onmessage = ({ data }) => {
+reader.onmessage = async ({ data }) => {
   if (data.error) {
     console.error(data.error);
     fail("Could not run the sentence model. Run npm run models and reload.");
@@ -113,7 +119,7 @@ reader.onmessage = ({ data }) => {
         fail("Sentence reader unavailable. Run npm run models.");
         return;
       }
-      checkTracker()
+      Promise.all([checkTracker(), flare.check()])
         .then(() =>
           reader.postMessage({
             pixels: new Uint8Array(75 * 88 * 88),
@@ -146,10 +152,14 @@ reader.onmessage = ({ data }) => {
     return;
   }
   const job = current;
+  data = await flare.finish(data, job.second);
   current = null;
   if (job.version === version) {
     const text = data.text;
-    $("speed").textContent = (data.ms / 1000).toFixed(1) + " s decode";
+    $("speed").textContent =
+      (data.combined ? "FLARE + Auto · " : "") +
+      ((performance.now() - job.started) / 1000).toFixed(1) +
+      " s decode";
     transcript.render(
       data,
       job.final,

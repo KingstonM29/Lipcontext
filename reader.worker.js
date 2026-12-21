@@ -67,6 +67,11 @@ self.onmessage = async ({ data }) => {
       paths = await sentence({ visual, features: features.data, tokens });
       spellings = beamSearch(visual, tokens, 40);
       result = caption(paths, spellings);
+      if (data.combine)
+        result.beam = paths.map(({ score, words }) => [
+          score,
+          words.map((w) => w.word).join(" "),
+        ]);
     } else if (data.context && result.text)
       result.slots = alternatives(result.text, beamSearch(visual, tokens));
     if (data.final && book.length && result.text && !data.check) {

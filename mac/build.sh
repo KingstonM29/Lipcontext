@@ -12,6 +12,7 @@ if [ ! -x "$binary" ] || [ "$stamp" != "$(cat .build/native.sha 2>/dev/null || t
   echo "$stamp" > .build/native.sha
 fi
 mkdir -p "$app/Contents/Resources/web"
+cp tools/flare.py "$app/Contents/Resources/"
 cp mac/AppIcon.icns mac/MenuOn.png mac/MenuOff.png "$app/Contents/Resources/"
 rsync -a --delete dist/ "$app/Contents/Resources/web/"
 codesign --force --sign - "$app"

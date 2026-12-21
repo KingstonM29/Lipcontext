@@ -659,3 +659,8 @@ body.dictating main {
 #fixConfirm[hidden] {
   display: none;
 }
+
+.context-bar label[hidden],
+#flareState:empty {
+  display: none;
+}

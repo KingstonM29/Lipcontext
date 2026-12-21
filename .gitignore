@@ -8,3 +8,7 @@ dist/
 *.webm
 
 .build/
+
+__pycache__/
+*.pt
+*.pth

@@ -1,6 +1,6 @@
 import Cocoa
 
-// The icon at the top right. A filled circle means the camera is on.
+// The icon at the top right. Solid lips mean the camera is on.
 final class MenuBar: NSObject, NSMenuDelegate {
     private let item=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
     private unowned let controller:Controller

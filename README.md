@@ -51,7 +51,7 @@ Only explicit feedback on recent finished sentences teaches the app. Drafts, lis
 
 Typing starts off. Click **Type at cursor** and enable **Lipcontext** in **System Settings → Privacy & Security → Accessibility**. This is a broad macOS permission. Only enable it for a build you trust. Typing starts once the permission is on. If macOS asks you to reopen the app, do so, then click **Type at cursor** again.
 
-While the camera is on, the window shrinks to a small floating panel when you switch apps. Click Lipcontext in the Dock to enlarge it. To hide the window completely, close it. The menu bar icon at the top right is a filled circle while the camera is on and an outline while it is off. Click it to open the window, start or stop the camera or typing, or quit.
+While the camera is on, the window shrinks to a small floating panel when you switch apps. Click Lipcontext in the Dock to enlarge it. To hide the window completely, close it. The menu bar icon at the top right shows solid lips while the camera is on and outlined lips while it is off. Click it to open the window, start or stop the camera or typing, or quit.
 
 Click an empty text area in a new Notes note and mouth one sentence. Leave the insertion point there through the pause and context check. The app inserts finished text, including bullet line breaks, using the macOS Accessibility selected-text API. It never presses Return, sends messages, or uses the clipboard for dictation. Test in a blank note before using a Messages draft. Review predictions before sending.
 

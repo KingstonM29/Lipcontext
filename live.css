@@ -184,13 +184,17 @@ mark {
 }
 
 /* Camera in the middle, readings on the left, close-ups on the right. */
-#lens {
+#lens,
+#tracing {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
   height: 100%;
   transform-origin: 0 0;
+}
+#tracing {
+  pointer-events: none;
 }
 .work {
   display: grid;
@@ -323,6 +327,14 @@ dd.low {
   display: grid;
   gap: 4px;
 }
+.switches button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.switches button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .switches label {
   justify-content: flex-start;
 }
@@ -405,6 +417,7 @@ body.dictating main {
   --height: #ffc857;
   --face: #ff9580;
   --lips: #63f0a8;
+  --hand: #ff9ede;
 }
 #eyesSize,
 #depth {
@@ -588,10 +601,10 @@ body.dictating main {
   }
 }
 #calibration [hidden],
-#calCoach[hidden] {
+.coach[hidden] {
   display: none;
 }
-#calCoach {
+.coach {
   position: absolute;
   bottom: 14px;
   left: 50%;
@@ -602,11 +615,11 @@ body.dictating main {
   background: #111e;
   pointer-events: none;
 }
-#calCoach strong {
+.coach strong {
   font-size: 15px;
   letter-spacing: 0;
 }
-#calProgress {
+.coach progress {
   width: 100%;
   height: 7px;
   accent-color: white;
@@ -648,6 +661,7 @@ body.dictating main {
   gap: 6px 12px;
 }
 #forget,
+#claudeKey,
 #fixConfirm {
   font-size: 13px;
   padding: 6px 9px;
@@ -661,6 +675,8 @@ body.dictating main {
 }
 
 .context-bar label[hidden],
+#claudeRow[hidden],
+#command[hidden],
 #flareState:empty {
   display: none;
 }

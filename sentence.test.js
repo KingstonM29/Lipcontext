@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { search, words } from "./sentence.js";
+import { opening, search, words } from "./sentence.js";
 
 const tokens = ["<blank>", "▁A", "▁PAT", "▁BAT", "S", "<eos>"];
 const n = tokens.length;
@@ -101,4 +101,29 @@ test("pieces join into words that keep their weakest confidence", () => {
     { word: "a", sure: 0.9 },
     { word: "bats", sure: 0.3 },
   ]);
+});
+
+test("a typed start is kept, and the lips decide the rest", async () => {
+  const decoder = () =>
+    grammar(
+      (text) =>
+        ({
+          "<eos>": { 1: 0.6, 2: 0.3, 3: 0.1 },
+          "<eos>▁A": { 2: 0.9, 3: 0.1 },
+        })[text] ?? { 5: 0.7, 4: 0.3 },
+    );
+  const visual = lips({ 1: 1 }, { 2: 0.6, 3: 0.4 }, { 0: 1 });
+  const type = (starts) => read({ visual, decoder: decoder(), tokens, starts });
+  assert.equal(await type(""), "▁A▁PAT");
+  assert.equal(await type("a b"), "▁A▁BAT");
+  assert.equal(await type("b"), "▁BAT");
+  // A space finishes the word, so BATS is out.
+  assert.equal(await type("a bat "), "▁A▁BAT");
+  assert.equal(await type("a bats"), "▁A▁BATS");
+  assert.equal(await type("x"), "");
+});
+
+test("typing is matched by its letters only", () => {
+  assert.equal(opening("  It’s  5 O'Clock, "), "it's o'clock ");
+  assert.equal(opening("!?"), "");
 });

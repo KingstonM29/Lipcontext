@@ -52,6 +52,16 @@ function extend(visual, size, path, id) {
   return { letter, blank, score, count: path.count + 1, last: id };
 }
 
+// How a sentence starts, typed by the person. Only letters can match a reading.
+// A space at the end means that the last word is finished.
+export const opening = (typed) =>
+  typed
+    .toLowerCase()
+    .replaceAll("’", "'")
+    .replace(/[^a-z' ]/g, "")
+    .replace(/ +/g, " ")
+    .trimStart();
+
 // decoder and language take the newest piece of every beam and which earlier
 // beam it continues, and return log probabilities for every next piece.
 // The defaults scored best on the 261 tuning clips.
@@ -63,12 +73,30 @@ export async function search({
   beam = 10,
   visualWeight = 0.1,
   languageWeight = 0.2,
+  starts = "", // from opening()
+  tokens,
 }) {
   const frames = visual.length / size,
     end = size - 1;
   if (!frames) return [];
+  const want = starts && " " + starts;
+  const spelled =
+    want && tokens.map((t) => t.replaceAll("▁", " ").toLowerCase());
+  // Whether a piece can follow in a sentence that starts as typed.
+  const fits = (text, id) => {
+    if (id === end) return text.startsWith(want.trimEnd());
+    const longer = text + spelled[id];
+    return longer.startsWith(want) || want.startsWith(longer);
+  };
   let beams = [
-    { ids: [], sure: [], score: 0, path: start(visual, size), parent: 0 },
+    {
+      ids: [],
+      sure: [],
+      score: 0,
+      path: start(visual, size),
+      parent: 0,
+      text: "",
+    },
   ];
   const done = [];
   for (let step = 0; step <= frames; step++) {
@@ -84,9 +112,13 @@ export async function search({
           (1 - visualWeight) * seen[b * size + i] +
           (known ? languageWeight * known[b * size + i] : 0);
       scores[0] = -Infinity;
+      if (want && !from.text.startsWith(want))
+        for (let i = 1; i < size; i++)
+          if (!fits(from.text, i)) scores[i] = -Infinity;
       const choices =
         step === frames ? [end] : top(scores, Math.ceil(beam * 1.5));
       for (const id of choices) {
+        if (scores[id] === -Infinity) continue;
         const path = extend(visual, size, from.path, id);
         next.push({
           from,
@@ -107,7 +139,15 @@ export async function search({
       if (!Number.isFinite(score)) continue;
       const sure = [...from.sure, Math.exp(chance)];
       if (id === end) done.push({ ids: from.ids, sure, score });
-      else beams.push({ ids: [...from.ids, id], sure, score, path, parent });
+      else
+        beams.push({
+          ids: [...from.ids, id],
+          sure,
+          score,
+          path,
+          parent,
+          text: want && from.text + spelled[id],
+        });
     }
     // Scores only fall, so nothing unfinished can overtake a better ending.
     const best = Math.max(...done.map((d) => d.score));

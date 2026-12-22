@@ -15,12 +15,26 @@ ort.env.wasm.numThreads = self.crossOriginIsolated
   : 1;
 let session, tokens, sentence;
 let book = [];
+// The last few finished phrases, to read again once their start is typed.
+const kept = new Map();
+const KEEP = 4;
 async function load(path) {
   const reply = await fetch("/models/" + path);
   if (!reply.ok) throw Error("Missing " + path);
   return new Uint8Array(await reply.arrayBuffer());
 }
+async function again({ id, starts }) {
+  const clip = kept.get(id);
+  if (!clip || !sentence) return [];
+  const paths = await sentence({ ...clip, tokens, starts });
+  return caption(paths).readings;
+}
 self.onmessage = async ({ data }) => {
+  if (data.starts) {
+    // A failure here only means there is nothing more to offer.
+    const readings = await again(data).catch((e) => (console.warn(e), []));
+    return self.postMessage({ again: data.turn, readings });
+  }
   try {
     if (data.init) {
       const options = { executionProviders: ["wasm"] };
@@ -75,6 +89,11 @@ self.onmessage = async ({ data }) => {
     } else if (data.context && result.text)
       result.slots = alternatives(result.text, beamSearch(visual, tokens));
     if (data.final && result.text && !data.check) {
+      kept.set(data.id, {
+        visual: visual.slice(),
+        features: features.data.slice(),
+      });
+      if (kept.size > KEEP) kept.delete(kept.keys().next().value);
       spellings ??= beamSearch(visual, tokens, 40);
       result.readings ??= spellings;
       const [free] = spellings;

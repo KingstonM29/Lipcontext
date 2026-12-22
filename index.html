@@ -139,14 +139,24 @@
         <div class="stage" id="stage">
           <div id="lens">
             <video muted playsinline autoplay></video>
+          </div>
+          <div id="tracing">
             <canvas id="overlay" aria-hidden="true"></canvas>
           </div>
-          <div id="calCoach" hidden>
+          <div id="calCoach" class="coach" hidden>
             <strong id="calPrompt"></strong
             ><progress id="calProgress" max="1" value="0"></progress>
           </div>
           <div id="state">Starting…</div>
           <div id="guide">Look toward the camera</div>
+          <div id="handCoach" class="coach" role="status" hidden>
+            <strong id="handPrompt"></strong
+            ><progress id="handProgress" max="1" value="0"></progress>
+          </div>
+          <div id="commandCoach" class="coach" role="status" hidden>
+            <strong id="commandPrompt"></strong>
+          </div>
+          <div id="answers" hidden></div>
         </div>
         <aside class="views">
           <figure>
@@ -201,6 +211,14 @@
       </dl>
       <div class="controls">
         <button id="toggle">Stop camera</button>
+        <button
+          id="command"
+          type="button"
+          title="Or hold up an open palm. Then mouth what you want."
+          hidden
+        >
+          Command
+        </button>
         <figure class="motion">
           <figcaption><span>Opening</span> <span>Width</span></figcaption>
           <canvas
@@ -222,6 +240,10 @@
             ><input type="checkbox" id="signs" checked /> Head and hand
             controls</label
           >
+          <div>
+            <button id="handCal" type="button" disabled>Calibrate hand</button>
+            <button id="handReset" type="button" hidden>Reset</button>
+          </div>
         </div>
       </div>
       <article>
@@ -255,6 +277,13 @@
           <small id="learnState" role="status"></small>
           <button id="forget" hidden>Forget words</button>
         </div>
+        <div class="row context-bar learning" id="claudeRow" hidden>
+          <label
+            ><input type="checkbox" disabled id="claude" /> Claude</label
+          >
+          <small id="claudeState" role="status"></small>
+          <button id="claudeKey" type="button">Add API key</button>
+        </div>
         <!-- prettier-ignore -->
         <div id="paper" aria-live="polite"><span id="final"></span><span id="draft"></span></div>
         <div class="row">
@@ -265,7 +294,6 @@
       <footer>
         Video only · Processed on this device · Experimental English captions
       </footer>
-      <div id="answers" hidden></div>
       <div id="fix" role="dialog" aria-label="Fix this word" hidden>
         <div id="fixOptions"></div>
         <form>

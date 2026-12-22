@@ -13,6 +13,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
     private lazy var typingCheck = TypingCheck()
     private lazy var practiceCheck = PracticeStore.temporary()
     private lazy var typing = checking ? typingCheck.typing : Typing()
+    private lazy var claudeCheck = ClaudeBridge.check()
     private var practiceLoaded:(()->Void)?
     private var permission:Timer?
     private var cameraOn=false
@@ -31,6 +32,15 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
         actions.addItem(withTitle:"Close Window",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
         actions.addItem(withTitle:"Quit Lipcontext",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         item.submenu=actions
+        // Without this, pasting a key into its field does nothing.
+        let edit=NSMenu(title:"Edit")
+        edit.addItem(withTitle:"Cut",action:#selector(NSText.cut(_:)),keyEquivalent:"x")
+        edit.addItem(withTitle:"Copy",action:#selector(NSText.copy(_:)),keyEquivalent:"c")
+        edit.addItem(withTitle:"Paste",action:#selector(NSText.paste(_:)),keyEquivalent:"v")
+        edit.addItem(withTitle:"Select All",action:#selector(NSText.selectAll(_:)),keyEquivalent:"a")
+        let editing=NSMenuItem()
+        editing.submenu=edit
+        menu.addItem(editing)
         NSApp.mainMenu=menu
         let config=WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback=[]
@@ -48,6 +58,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
         config.userContentController.addScriptMessageHandler(
             SettingsBridge(defaults:checking ? UserDefaults(suiteName:"lipcontext-check")! : .standard,
                            origin:{[weak self] in self?.origin}),contentWorld:.page,name:"settings")
+        let page={[weak self] in self?.origin}
+        config.userContentController.addScriptMessageHandler(
+            checking ? claudeCheck.bridge(page) : ClaudeBridge(defaults:.standard,keys:KeyStore(),origin:page),
+            contentWorld:.page,name:"claude")
         if checking {
             config.userContentController.addUserScript(WKUserScript(source:"window.lipcontextCheck=true",injectionTime:.atDocumentStart,forMainFrameOnly:true))
             if checkRoot != nil {
@@ -90,6 +104,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
             web.bottomAnchor.constraint(equalTo:content.bottomAnchor)])
         status.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
         window.minSize=NSSize(width:390,height:320)
+        window.secret=checking
         window.makeKeyAndOrderFront(nil)
         if !checking {NSApp.activate(ignoringOtherApps:true)}
         // WebKit suspends a covered window, which would stall the check.
@@ -130,7 +145,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
         window.tucked=false
         shrink(false)
         if window.isMiniaturized {window.deminiaturize(nil)}
-        NSApp.activate(ignoringOtherApps:true)
+        if !checking {NSApp.activate(ignoringOtherApps:true)}
         window.makeKeyAndOrderFront(nil)
     }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows:Bool)->Bool {
@@ -227,7 +242,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
                     exit(1)
                 }
                 self.show()
-                guard !self.window.tucked,self.window.alphaValue==1,self.window.frame==frame else {
+                guard !self.window.tucked,self.window.opacity==1,self.window.frame==frame else {
                     print("The closed window did not come back.")
                     exit(1)
                 }
@@ -248,6 +263,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
         web.callAsyncJavaScript(SettingsBridge.checkScript,arguments:[:],in:nil,in:.page){ result in
             guard case .success(let value)=result,value as? String == "passed" else {finish("calibration: \(result)");return}
             print("Calibration and phrase storage passed.")
+        }
+        web.callAsyncJavaScript(ClaudeBridge.checkScript,arguments:[:],in:nil,in:.page){ result in
+            guard case .success(let value)=result,value as? String == "passed",self.claudeCheck.passed() else {finish("Claude: \(result)");return}
+            print("Claude passed without a real key or the internet.")
         }
         web.callAsyncJavaScript(PracticeStore.blockedScript,arguments:[:],in:nil,in:.page){ result in
             guard case .success(let value)=result,value as? String == "blocked" else {finish("live page was not blocked");return}

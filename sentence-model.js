@@ -103,6 +103,7 @@ export async function loadSentence(ort, load, options) {
       const found = await search({
         visual,
         size,
+        tokens,
         decoder: eyes.step,
         language: settings.languageWeight === 0 ? undefined : ears.step,
         ...settings,

@@ -34,14 +34,30 @@ The last command installs the app in **Applications**. Open it from there next t
 
 **Head and hand controls** is on by default. Use it within 8 seconds of a finished caption.
 
-- **Wrong:** shake your head side to side twice, or hold a thumb down. Lip reading pauses and up to three other sentences appear. Words that differ from the caption are bold.
+- **Wrong:** shake your head side to side twice, or hold a thumb down. A gentle shake is enough. Lip reading pauses and up to three other sentences appear over the camera picture. They are see-through, and the picture widens to show your hand. Words that differ from the caption are bold and underlined.
 - **Right:** just carry on. You can also nod twice or hold a thumb up. With the menu open, that keeps the caption.
-- **Choose:** point with your index finger until a row turns white, then pinch your thumb and finger together. The mouse, the keys 1 to 3 and Escape also work.
+- **Choose:** point with your index finger. Pink lines follow your hand and a ring sits on your fingertip. When a row gets a thick white frame, pinch your thumb and finger together. The mouse, the keys 1 to 3 and Escape also work.
+- **Type how it starts:** with the menu open, just start typing. One letter or a few words is enough. The app reads your lips again, keeping only sentences that start that way. Press 1 to 3 to choose, or Return for the first. **Use “…”** takes exactly what you typed. Head and hand signs are ignored while there is text in the box. If you type in another app with **Type at cursor**, click the Lipcontext window first. The text in the other app then has to be fixed by hand.
 - **None of them:** shake your head again or choose **Say it again**. The caption is removed, and those sentences are avoided the next time. **Fix one word** asks which word is wrong. **Remove** deletes the caption.
 
-The menu closes after 12 seconds without use. If **Type at cursor** already typed the caption, the text in the other app is replaced too, but only if the cursor is still right after it and nothing there has changed.
+**Calibrate your hand.** With the camera on, select **Calibrate hand** below the camera picture. Hold up an open hand, move your pointing finger as far as is comfortable, then pinch three times. The pink lines show what is being tracked. This sets which part of the picture the menu covers and how close your fingers must get to count as a pinch. It is saved on this device. **Reset** goes back to the usual values.
+
+The menu closes after 12 seconds without use, or 30 once you have typed something. If **Type at cursor** already typed the caption, the text in the other app is replaced too, but only if the cursor is still right after it and nothing there has changed.
 
 Hands are tracked on this Mac, only while a caption can still be fixed. The head and hand rules were tested on simulated movements, not on real people, so expect missed or false signs. The right sentence is often not among the three. See [how often it is](docs/scores.md#sentences-offered-after-a-wrong-caption).
+
+### Use Claude for better captions and commands
+
+This is optional and off by default. It needs the Mac app, an internet connection and an Anthropic API key, which is billed separately from a Claude subscription.
+
+1. Create a key at [platform.claude.com](https://platform.claude.com). Below the transcript, select **Add API key** and paste it into the window that opens. The key is kept in this Mac's Keychain. The app's web page never sees it.
+2. Switch on **Claude**. The line beside it shows how many requests were made since the page opened, and roughly what they cost.
+
+**Captions.** The first reading appears as usual. Claude then compares the sentences the readers considered, with up to four earlier captions for the topic. If it is sure of a better one, the caption changes, and so does text typed at the cursor. Otherwise its suggestions come first when you shake your head. A caption you have edited is left alone.
+
+**Commands.** Select **Command**, or hold up an open palm for a second. Mouth what you want and pause. Claude can open the browser, search the web, or find a song from its title or a few words of its lyrics. Up to three guesses appear over the camera picture. Point and pinch, press a number, or nod for the first one. Shake your head to say it again. Nothing opens until you choose. Searches open on Google and songs on YouTube.
+
+Claude sees words only, so it cannot hear a tune. Mouthing lyrics is harder to read than speaking them. How much Claude improves silent captions has not been measured yet. macOS may ask for permission to use the saved key after each rebuild. Choose **Always Allow**.
 
 ### Try two pretrained sentence readers on Apple silicon
 
@@ -105,7 +121,7 @@ What I need
 
 ## Privacy and model terms
 
-Setup fetches assets from Google, Hugging Face and npm. The app runs inference locally, without uploading camera frames or transcripts. Live video crops and Word lab examples stay in memory. Calibration measurements and optional learned examples stay in Mac app settings or, in browser mode, site storage. Learned examples contain the confirmed word, any original misreading, a compressed numerical representation of the visual model output and optional movement measurements. Treat these as personal data. They do not sync via Git.
+Setup fetches assets from Google, Hugging Face and npm. The app runs inference locally, without uploading camera frames or transcripts, unless you switch on **Claude**. Then each finished phrase is sent to Anthropic as text: the possible sentences with their scores and up to four earlier captions. Commands may use a web search. Video, mouth pictures and calibration are never sent. The model it uses needs 30 days of data retention. Live video crops and Word lab examples stay in memory. Calibration measurements and optional learned examples stay in Mac app settings or, in browser mode, site storage. Learned examples contain the confirmed word, any original misreading, a compressed numerical representation of the visual model output and optional movement measurements. Treat these as personal data. They do not sync via Git.
 
 In Practice, each clip you keep is saved on this Mac in `~/Library/Application Support/Lipcontext/practice`. A clip holds small grayscale pictures of your mouth, the phrase and the frame times, with no sound or full-face video. **Delete all** on the Practice page removes them. Your phrases are saved in this Mac's app settings. Copying text puts it on your system clipboard.
 
@@ -128,4 +144,4 @@ Run `npm run score` to score your Practice clips, or `npm run score -- <folder>`
 
 `tools/sentence_graph.py` rebuilds the files in `sentence/`. You only need it to change the network layout.
 
-Open the local URL printed by Vite. Run `npm run build` to build both pages. On Mac, `./Start.command --check` runs the packaged WebKit app with simulated input. Serve the build at the site root on localhost or HTTPS. The Vite config enables cross-origin isolation for multi-threaded inference.
+Open the local URL printed by Vite. Run `npm run build` to build both pages. On Mac, `./Start.command --check` runs the packaged WebKit app with simulated input, in a window that stays invisible. Serve the build at the site root on localhost or HTTPS. The Vite config enables cross-origin isolation for multi-threaded inference.

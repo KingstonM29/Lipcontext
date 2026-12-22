@@ -44,12 +44,15 @@ final class MenuBar: NSObject, NSMenuDelegate {
 // WebKit pauses a closed window, which would stop the camera. A closed window
 // stays in place instead, fully clear and ignoring clicks and keys.
 final class Window: NSWindow {
-    var tucked=false {
-        didSet {
-            alphaValue=tucked ? 0 : 1
-            ignoresMouseEvents=tucked
-            hasShadow = !tucked
-        }
+    var tucked=false {didSet {blend()}}
+    // The self-check never shows on screen. `opacity` is what it would be.
+    var secret=false {didSet {blend()}}
+    private(set) var opacity:CGFloat=1
+    private func blend(){
+        opacity=tucked ? 0 : 1
+        alphaValue=secret ? 0 : opacity
+        ignoresMouseEvents=tucked || secret
+        hasShadow = !tucked && !secret
     }
     override var canBecomeKey:Bool {!tucked}
     override var canBecomeMain:Bool {!tucked}

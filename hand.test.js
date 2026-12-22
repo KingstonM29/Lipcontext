@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Pointer, ThumbSigns } from "./hand.js";
+import { covered, HandCapture, pinchLimits, restoreHand } from "./hand-calibration.js";
+import { PalmSign, PINCH, Pointer, reachOf, ThumbSigns } from "./hand.js";
 
 const WIDE = 4 / 3; // the 960x720 picture live.js asks for
 
@@ -519,4 +520,132 @@ test("a sideways thumb says nothing", () => {
       const seen = play(new ThumbSigns(), scene, { ...clock, ms: 1500 });
       assert.deepEqual(signs(seen), []);
     }
+});
+
+test("the cursor sits on the fingertip in whatever part of the picture is shown", () => {
+  for (const area of [
+    { left: 0, top: 0, width: 1, height: 1 },
+    { left: 0.3, top: 0.1, width: 0.5, height: 0.6 },
+  ]) {
+    const hand = view(POSES.point, { x: 0.45, y: 0.36 });
+    const at = new Pointer().push({ time: 0, hand, aspect: WIDE, area });
+    assert.ok(Math.abs(area.left + at.x * area.width - 0.55) < 1e-9);
+    assert.ok(Math.abs(area.top + at.y * area.height - 0.36) < 1e-9);
+  }
+});
+
+// Open hand, then a finger going round, then pinches, as the prompts ask.
+const lesson = (body, { wide = 0.22, tall = 0.18, apart = 1.6 } = {}) => (t) => {
+  if (t < 2000) return { ...body, pose: POSES.palm };
+  const turn = ((t - 2000) / 2500) * 2 * Math.PI;
+  if (t < 7500)
+    return {
+      ...body,
+      pose: POSES.point,
+      x: 0.5 + wide * Math.cos(turn),
+      y: 0.36 + tall * Math.sin(turn),
+    };
+  const amount = ease(1.6 * Math.sin(((t - 7500) / 1200) * 2 * Math.PI));
+  return { ...body, pose: pinch(amount, { apart }) };
+};
+const learn = (scene, options) => {
+  const capture = new HandCapture();
+  const seen = play(capture, scene, options);
+  return seen.find(({ out }) => out.profile)?.out.profile;
+};
+
+test("calibration learns the reach and a pinch the pointer then follows", (t) => {
+  let learned = 0,
+    hits = 0,
+    before = 0;
+  for (const { body, clock } of people(100)) {
+    const own = { ...body, x: 0.5, y: 0.4 };
+    const profile = learn(lesson(own), { ...clock, ms: 14000 });
+    if (!profile) {
+      const capture = new HandCapture();
+      const end = play(capture, lesson(own), { ...clock, ms: 14000 }).at(-1).out;
+      t.diagnostic(`size ${body.size.toFixed(2)} ${clock.fps.toFixed(0)} fps: ${end.label}`);
+      continue;
+    }
+    learned++;
+    assert.deepEqual(restoreHand(JSON.parse(JSON.stringify(profile))), profile);
+    const { area } = profile;
+    assert.ok(area.left < 0.32 && area.left + area.width > 0.68);
+    assert.ok(area.top < 0.25 && area.top + area.height > 0.47);
+    const tap = (at) => ({ ...own, pose: pinch(ease((at - 700) / 200) - ease((at - 1300) / 200)) });
+    const count = (pointer) => clicks(play(pointer, tap, { ...clock, ms: 2000 }));
+    const pointer = new Pointer();
+    before += count(new Pointer()) === 1;
+    pointer.tune(profile.pinch);
+    hits += count(pointer) === 1;
+  }
+  t.diagnostic(`${learned} of 100 learned, ${hits} pinches heard, ${before} with the usual limits`);
+  assert.ok(learned >= 97);
+  assert.ok(hits >= learned - 2);
+});
+
+test("someone whose fingertips stay further apart can click after calibrating", () => {
+  const body = { x: 0.5, y: 0.4 };
+  const loose = { apart: 3.1 };
+  const tap = (at) => ({ ...body, pose: pinch(ease((at - 700) / 200) - ease((at - 1300) / 200), loose) });
+  assert.equal(clicks(play(new Pointer(), tap, { ms: 2000 })), 0);
+  const profile = learn(lesson(body, loose), { ms: 14000 });
+  const pointer = new Pointer();
+  pointer.tune(profile.pinch);
+  assert.equal(clicks(play(pointer, tap, { ms: 2000 })), 1);
+});
+
+test("calibration waits for the right hand shape and never ends without it", () => {
+  for (const pose of [null, POSES.fist, POSES.point]) {
+    const capture = new HandCapture();
+    const seen = play(capture, () => pose && { pose }, { ms: 20000 });
+    assert.equal(seen.at(-1).out.step, 0);
+    assert.equal(seen.at(-1).out.profile, undefined);
+  }
+});
+
+test("a short reach still gives an area the menu fits in", () => {
+  const profile = learn(lesson({ x: 0.5, y: 0.4 }, { wide: 0.05, tall: 0.03 }), { ms: 30000 });
+  // The scene moves on after a while, so only the area is checked.
+  const { area } = profile ?? covered([{ x: 0.5, y: 0.4 }], WIDE);
+  assert.ok(area.width * WIDE >= 0.549 && area.height >= 0.359);
+});
+
+test("the covered area stays inside the picture", () => {
+  const points = [0, 0, 0, 0, 0, 0].map(() => ({ x: 0.99, y: 0.99 }));
+  const { area, enough } = covered(points, WIDE);
+  assert.equal(enough, false);
+  assert.ok(area.left >= 0 && area.left + area.width <= 1 + 1e-9);
+  assert.ok(area.top >= 0 && area.top + area.height <= 0.8 + 1e-9);
+});
+
+test("a usual pinch gives the usual limits, and bad saved ones are refused", () => {
+  const usual = pinchLimits(0.17, 0.8);
+  for (const key of ["close", "open", "bent"])
+    assert.ok(Math.abs(usual[key] - PINCH[key]) < 1e-9);
+  const good = { area: reachOf(WIDE), pinch: usual };
+  assert.deepEqual(restoreHand(good), good);
+  for (const bad of [
+    null,
+    {},
+    { area: good.area },
+    { ...good, pinch: { ...usual, open: usual.close } },
+    { ...good, pinch: { ...usual, close: "0.3" } },
+    { ...good, area: { ...good.area, left: 0.9 } },
+  ])
+    assert.equal(restoreHand(bad), null);
+});
+
+test("an open palm held up counts once, other hands never do", () => {
+  for (const { body, clock } of people(100)) {
+    const held = (pose, ms = 3000) =>
+      signs(play(new PalmSign(), () => ({ ...body, pose }), { ...clock, ms })).length;
+    assert.equal(held(POSES.palm), 1);
+    assert.equal(held(POSES.palm, 600), 0);
+    for (const pose of [POSES.point, POSES.fist, POSES.thumb, POSES.chin, POSES.jaw])
+      assert.equal(held(pose), 0);
+  }
+  const again = new PalmSign();
+  const wave = (t) => (t > 1500 && t < 2200 ? null : { pose: POSES.palm });
+  assert.equal(signs(play(again, wave, { ms: 4000 })).length, 2);
 });

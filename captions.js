@@ -226,6 +226,13 @@ export function captions(toggle, status, final, draft, paper, fixer, learning) {
       return line && !line.note && line.node.textContent.trim() ? line : null;
     },
     shown: (line) => line.node.textContent.trim(),
+    // The few lines before one, for its topic.
+    earlier: (line) =>
+      lines
+        .slice(0, lines.indexOf(line))
+        .slice(-4)
+        .map((l) => l.node.textContent.trim())
+        .filter(Boolean),
     words: wordsOf,
     // Replace a whole finished line. Empty text removes it.
     rewrite(line, text, done) {

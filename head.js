@@ -47,9 +47,11 @@ const MEMORY = 2500, // how much of the past is searched for a gesture
 // A gesture is four swings: aside, across, across and back, or down and up
 // twice. Its first and last swing are often only half as wide as the others.
 const SWINGS = 4,
-  SHAKE = { axis: "yaw", others: ["pitch", "roll"], size: 7, speed: 60 },
+  SHAKE = { axis: "yaw", others: ["pitch", "roll"], size: 5, speed: 45 },
   NOD = { axis: "pitch", others: ["yaw", "roll"], size: 5, speed: 20 },
-  SPEAKING = 1.4; // how much larger and faster it must be while the lips move
+  // How much larger and faster it must be while the lips move. Shaking moves
+  // the mouth too, so a high bar here misses gentle shakes.
+  SPEAKING = 1.1;
 
 const range = (samples, axis) => {
   const values = samples.map((s) => s.pose[axis]);

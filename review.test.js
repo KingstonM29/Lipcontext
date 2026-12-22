@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HeadSigns } from "./head.js";
 import { ThumbSigns } from "./hand.js";
-import { avoid, makeReview, WAIT, WATCH } from "./review.js";
+import { avoid, makeReview, startingWith, TYPING, WAIT, WATCH } from "./review.js";
 
 // One caption on screen, with stand-ins for the camera models and the menu.
 function setup({ on = true, words, real = {} } = {}) {
@@ -14,9 +14,14 @@ function setup({ on = true, words, real = {} } = {}) {
     open(menu) {
       Object.assign(panel, { isOpen: true, menu });
     },
+    openChoices(menu) {
+      Object.assign(panel, { isOpen: true, menu });
+    },
     openWords(menu) {
       Object.assign(panel, { isOpen: true, menu });
     },
+    update: (options, busy) => panel.updates.push([options.map((o) => o.text), busy]),
+    updates: [],
     close: () => (panel.isOpen = false),
     point: (at) => (panel.at = at),
   };
@@ -40,6 +45,10 @@ function setup({ on = true, words, real = {} } = {}) {
     enabled: () => on,
     fix: (key, text) => log.push(["fix", key, text]),
     drop: () => log.push(["drop"]),
+    starting: async (key, starts) => {
+      log.push(["starting", key, starts]);
+      return [{ text: starts.trim() + " moat went out", score: -30 }];
+    },
     say: () => {},
     hands: () => ({ detect: () => (log.push(["look"]), hand) }),
     pose: () => ({}),
@@ -217,4 +226,93 @@ test("a thumb held down opens the menu and does not count twice", () => {
   for (let t = 0; t < 4000; t += 40) app.frame(t, null, down);
   assert.equal(app.panel.isOpen, true);
   assert.deepEqual(kinds(app.log), ["drop"]);
+});
+
+test("a command waits for a yes, and no answer means no", () => {
+  const ask = () => {
+    const app = setup();
+    app.review.choose({
+      heading: "Do this?",
+      shown: "open browser",
+      options: ["Open the web browser", "Search for browser"],
+      onPick: (at) => app.log.push(["did", at]),
+      onAgain: () => app.log.push(["again"]),
+    });
+    assert.equal(app.frame(0), true);
+    return app;
+  };
+  const nod = ask();
+  assert.equal(nod.frame(40, "yes"), true);
+  assert.deepEqual(kinds(nod.log), ["did"]);
+  assert.equal(nod.panel.isOpen, false);
+  assert.equal(nod.frame(80, "yes"), false);
+
+  const shake = ask();
+  shake.frame(40, "no");
+  assert.deepEqual(kinds(shake.log), ["again"]);
+
+  const second = ask();
+  second.press("onPick", 1);
+  assert.deepEqual(second.log.filter(([kind]) => kind === "did"), [["did", 1]]);
+
+  const idle = ask();
+  assert.equal(idle.frame(WAIT + 1), false);
+  assert.equal(idle.panel.isOpen, false);
+  assert.deepEqual(kinds(idle.log), []);
+});
+
+test("typing the start narrows the menu, then reads the lips again", async () => {
+  const app = setup();
+  app.caption();
+  app.frame(0);
+  app.frame(100, "no");
+  const { onType } = app.panel.menu;
+  const waiting = onType("The B");
+  assert.deepEqual(app.panel.updates, [[["the boat went out"], true]]);
+  await waiting;
+  assert.deepEqual(app.log.filter(([k]) => k === "starting"), [["starting", 7, "the b"]]);
+  assert.deepEqual(app.panel.updates.at(-1), [
+    ["the boat went out", "the b moat went out"],
+    false,
+  ]);
+  // Looking down at the keys, or a hand near them, changes nothing.
+  const before = app.log.length;
+  for (const sign of ["yes", "no"]) assert.equal(app.frame(200, sign, {}), true);
+  assert.equal(app.log.length, before);
+  assert.equal(app.panel.isOpen, true);
+  assert.equal(app.frame(200 + WAIT + 1), true);
+  // An older answer must not replace a newer one.
+  const old = onType("the v"),
+    latest = onType("");
+  await Promise.all([old, latest]);
+  assert.deepEqual(app.panel.updates.at(-1), [["the boat went out"], false]);
+  await onType("the");
+  app.frame(20000);
+  assert.equal(app.frame(20000 + TYPING + 1), false);
+  assert.equal(app.panel.isOpen, false);
+});
+test("an answer that comes after the menu closed is ignored", async () => {
+  const app = setup();
+  app.caption();
+  app.frame(0, "no");
+  const late = app.panel.menu.onType("a");
+  const count = app.panel.updates.length;
+  app.press("onPick", "the boat went out");
+  await late;
+  assert.equal(app.panel.updates.length, count);
+});
+test("known and new sentences are ranked together", () => {
+  const known = [
+    { text: "a cat", score: -1 },
+    { text: "the cat", score: -2 },
+  ];
+  assert.deepEqual(
+    startingWith("the", known, [
+      { text: "the hat", score: -40 },
+      { text: "the cat", score: -41 },
+    ]).map(({ text }) => text),
+    ["the cat", "the hat"],
+  );
+  assert.deepEqual(startingWith("the ", [{ text: "then", score: 0 }]), []);
+  assert.equal(startingWith("the cat ", known)[0].text, "the cat");
 });

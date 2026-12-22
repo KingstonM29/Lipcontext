@@ -313,6 +313,28 @@ each(
   },
   mostly("no", 0.85),
 );
+// Most people shake gently, and the shake itself sets off the lip detector.
+for (const [name, lips] of [
+  ["a gentle shake", () => false],
+  ["a gentle shake that sets off the lip detector", () => true],
+])
+  each(
+    name,
+    (r, fps) =>
+      film(
+        r,
+        add(
+          still(r),
+          swing(r, "yaw", {
+            size: r.between(6, 10),
+            rate: r.between(1.4, 3.2),
+            cycles: r.between(2, 4),
+          }),
+        ),
+        { fps, speaking: lips },
+      ),
+    mostly("no", 0.8),
+  );
 each(
   "a very small shake is never a yes",
   (r, fps) =>
@@ -344,8 +366,8 @@ for (const [name, lips] of [
 
 // Wide, fast, constant swaying: close to a shake by any measure.
 for (const [name, lips, most] of [
-  ["very lively talking", () => true, 0.02],
-  ["very lively talking that the lip detector misses", () => false, 0.06],
+  ["very lively talking", () => true, 0.12],
+  ["very lively talking that the lip detector misses", () => false, 0.16],
 ])
   each(
     name,

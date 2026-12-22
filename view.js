@@ -7,14 +7,24 @@ import { SIDE } from "./speech.js";
 
 // Each line shares its color with the number it explains (see live.css).
 const css = getComputedStyle(document.documentElement);
-const [EYES, WIDTH, HEIGHT, FACE, LIPS] = [
+const [EYES, WIDTH, HEIGHT, FACE, LIPS, HAND] = [
   "eyes",
   "width",
   "height",
   "face",
   "lips",
+  "hand",
 ].map((name) => css.getPropertyValue("--" + name).trim());
 const TRACE_MS = 5000;
+// The thumb, the fingers and the palm, as chains of hand landmarks.
+const THUMB = [1, 2, 3, 4],
+  INDEX = [5, 6, 7, 8];
+const REST = [
+  [9, 10, 11, 12],
+  [13, 14, 15, 16],
+  [17, 18, 19, 20],
+  [0, 1, 5, 9, 13, 17, 0],
+];
 const $ = (id) => document.getElementById(id);
 const mix = (old, next, amount) =>
   old == null ? next : old + (next - old) * amount;
@@ -24,7 +34,8 @@ const pencil = (id) => $(id).getContext("2d");
 // Mouth sizes show tenths: they move by only a few millimetres.
 const SIZES = { open: 1, width: 1, nose: 0, cheeks: 0, jaw: 0, eyes: 0 };
 
-export function makeView(stage, lens, ctx, edges) {
+// `layers` are the video and the lines over it, which move together.
+export function makeView(stage, layers, ctx, edges) {
   let scale = new Scale();
   const calibration = calibrationPanel(() => scale.measured);
   const mesh = makeMesh($("mesh"), edges),
@@ -45,7 +56,7 @@ export function makeView(stage, lens, ctx, edges) {
       return [id, row];
     }),
   );
-  let view, zoom, neutral, history, shown, size;
+  let view, zoom, fit, unit, neutral, history, shown, size;
   clear();
 
   function clear() {
@@ -57,7 +68,7 @@ export function makeView(stage, lens, ctx, edges) {
     shown = 0;
     mesh?.clear();
     size = {};
-    lens.removeAttribute("style");
+    for (const layer of layers) layer.removeAttribute("style");
     for (const c of [ctx, model, trace])
       c.clearRect(0, 0, c.canvas.width, c.canvas.height);
     for (const row of rows.values()) row.classList.remove("on");
@@ -66,22 +77,37 @@ export function makeView(stage, lens, ctx, edges) {
     $("fps").classList.remove("low");
   }
 
-  // Bring the face close without moving the video the model reads.
-  function frameFace(face, w, h) {
+  // Bring the face close without moving the video the model reads. With `area`,
+  // a part of the picture, show that instead so a hand can be seen in it.
+  function framePicture(face, area, w, h) {
     const W = stage.clientWidth,
-      H = stage.clientHeight,
-      fit = Math.max(W / w, H / h);
+      H = stage.clientHeight;
+    fit = Math.max(W / w, H / h);
     // The whole picture sits behind the stage, so any part can be centered.
     if (W !== view[0] || H !== view[1]) {
       view = [W, H];
       zoom = null;
-      lens.style.width = w * fit + "px";
-      lens.style.height = h * fit + "px";
+      for (const { style } of layers) {
+        style.width = w * fit + "px";
+        style.height = h * fit + "px";
+      }
     }
-    const at = (id) => [(1 - face[id].x) * w * fit, face[id].y * h * fit];
-    const [a, b, center] = [at(33), at(263), at(164)];
-    const eyes = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    const enlarge = Math.min(3, Math.max(1, (0.42 * Math.min(W, H)) / eyes));
+    let enlarge, center;
+    if (area) {
+      const across = area.width * w * fit,
+        down = area.height * h * fit;
+      enlarge = Math.min(W / across, H / down);
+      center = [
+        (area.left + area.width / 2) * w * fit,
+        (area.top + area.height / 2) * h * fit,
+      ];
+    } else if (face) {
+      const at = (id) => [(1 - face[id].x) * w * fit, face[id].y * h * fit];
+      const [a, b] = [at(33), at(263)];
+      center = at(164);
+      enlarge = (0.42 * Math.min(W, H)) / Math.hypot(a[0] - b[0], a[1] - b[1]);
+    } else return;
+    enlarge = Math.min(3, Math.max(1, enlarge));
     const place = (stage, picture, middle) =>
       Math.min(
         0,
@@ -92,35 +118,59 @@ export function makeView(stage, lens, ctx, edges) {
       place(W, w * fit, center[0]),
       place(H, h * fit, center[1]),
     ];
-    zoom = next.map((value, i) => mix(zoom?.[i], value, 0.08));
-    lens.style.transform = `translate(${zoom[1]}px,${zoom[2]}px) scale(${zoom[0]})`;
-    return 1 / (fit * zoom[0]); // Camera pixels in one screen pixel
+    zoom = next.map((value, i) => mix(zoom?.[i], value, area ? 0.25 : 0.08));
+    for (const { style } of layers)
+      style.transform = `translate(${zoom[1]}px,${zoom[2]}px) scale(${zoom[0]})`;
+    unit = 1 / (fit * zoom[0]); // Camera pixels in one screen pixel
   }
 
-  function overlay(face, w, h, unit, { outline, guides }) {
-    const density = ctx.canvas.width / w;
-    ctx.setTransform(density, 0, 0, density, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+  function line(points, color, width = 1.3, dash = []) {
+    ctx.beginPath();
+    for (const point of points) ctx.lineTo(...point);
+    ctx.setLineDash(dash.map((d) => d * unit));
+    // A dark edge keeps the line readable on any skin tone or background.
+    ctx.strokeStyle = "#00000059";
+    ctx.lineWidth = (width + 1) * unit;
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width * unit;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  function dot(point, color, radius = 3.2) {
+    ctx.beginPath();
+    ctx.arc(...point, radius * unit, 0, 2 * Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  // The hand in the same kind of lines as the face, over what update() drew.
+  // The thumb and index finger do the choosing, so they stand out, and turn
+  // white while they pinch.
+  function hand(points, { pinching, area }, w, h) {
+    if (!zoom) return;
+    const p = ({ x, y }) => [x * w, y * h];
+    ctx.lineJoin = ctx.lineCap = "round";
+    if (area) {
+      const { left, top, width, height } = area;
+      const corner = (x, y) => p({ x: 1 - left - x * width, y: top + y * height });
+      const box = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
+      line([...box, box[0]], HAND, 1.8, [6, 7]);
+    }
+    if (points) {
+      const at = (id) => p(points[id]);
+      const strong = pinching ? "#fff" : HAND;
+      for (const chain of REST) line(chain.map(at), HAND, 1.6);
+      for (const chain of [THUMB, INDEX]) line(chain.map(at), strong, 3);
+      if (pinching) line([at(4), at(8)], strong, 3);
+      for (let id = 0; id < points.length; id++) dot(at(id), HAND, 2.4);
+      for (const id of [4, 8]) dot(at(id), strong, 4.5);
+    }
+    ctx.lineCap = "butt";
+  }
+
+  function overlay(face, w, h, { outline, guides }) {
     const p = (id) => [face[id].x * w, face[id].y * h];
-    const line = (points, color, width = 1.3, dash = []) => {
-      ctx.beginPath();
-      for (const point of points) ctx.lineTo(...point);
-      ctx.setLineDash(dash.map((d) => d * unit));
-      // A dark edge keeps the line readable on any skin tone or background.
-      ctx.strokeStyle = "#00000059";
-      ctx.lineWidth = (width + 1) * unit;
-      ctx.stroke();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width * unit;
-      ctx.stroke();
-      ctx.setLineDash([]);
-    };
-    const dot = (point, color, radius = 3.2) => {
-      ctx.beginPath();
-      ctx.arc(...point, radius * unit, 0, 2 * Math.PI);
-      ctx.fillStyle = color;
-      ctx.fill();
-    };
     const middle = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const beyond = (a, b, t) => [
       a[0] + (b[0] - a[0]) * t,
@@ -240,9 +290,11 @@ export function makeView(stage, lens, ctx, edges) {
       h,
       options.expressions,
     );
+    framePicture(face, options.area, w, h);
+    const density = ctx.canvas.width / w;
+    ctx.setTransform(density, 0, 0, density, 0, 0);
+    ctx.clearRect(0, 0, w, h);
     if (!face) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       size = {};
       mesh?.clear();
       model.clearRect(0, 0, SIDE, SIDE);
@@ -268,7 +320,7 @@ export function makeView(stage, lens, ctx, edges) {
       size.open = values.open;
       size.width = values.width;
     }
-    overlay(face, w, h, frameFace(face, w, h), options);
+    overlay(face, w, h, options);
     if (frame) showPicture(frame.pixels);
     mesh?.update(face, w, h, time);
     history.push({ time, open: m.open, width: m.width });
@@ -303,5 +355,18 @@ export function makeView(stage, lens, ctx, edges) {
     return collecting;
   }
   const calibrate = (eyeMm) => (scale = new Scale(eyeMm));
-  return { update, clear, calibrate };
+  // The part of the picture on screen, as shares of the mirrored picture.
+  function area(w, h) {
+    if (!zoom) return undefined;
+    const [W, H] = view,
+      across = w * fit * zoom[0],
+      down = h * fit * zoom[0];
+    return {
+      left: -zoom[1] / across,
+      top: -zoom[2] / down,
+      width: W / across,
+      height: H / down,
+    };
+  }
+  return { update, clear, calibrate, hand, area };
 }

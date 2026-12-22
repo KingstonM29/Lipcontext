@@ -3,7 +3,9 @@ import { flarePanel } from "./flare.js";
 import { learningPanel } from "./learning.js";
 import { captions } from "./captions.js";
 import { makeAnswers } from "./answers-panel.js";
-import { Pointer, ThumbSigns } from "./hand.js";
+import { PalmSign, Pointer, reachOf, ThumbSigns } from "./hand.js";
+import { handPanel } from "./hand-panel.js";
+import { claudePanel } from "./claude-panel.js";
 import { createHandTracker } from "./hand-tracker.js";
 import { headPose, HeadSigns } from "./head.js";
 import { makeReview } from "./review.js";
@@ -34,28 +36,72 @@ const transcript = captions(
   makeFixer($("fix")),
   learning,
 );
+const pointer = new Pointer();
+// Reads a finished phrase again, now that its start is known.
+let reread = { turn: 0 };
+function starting(id, starts) {
+  return new Promise((done) => {
+    reread = { turn: reread.turn + 1, done };
+    reader.postMessage({ id, starts, turn: reread.turn });
+  });
+}
 const review = makeReview({
   panel: makeAnswers($("answers")),
   captions: transcript,
   enabled: () => $("signs").checked,
   hands: () => hands,
   fix: typing.fix,
+  starting,
   drop,
   say,
   pose: headPose,
   head: new HeadSigns(),
   thumbs: new ThumbSigns(),
-  pointer: new Pointer(),
+  pointer,
+  draw: (hand, at) =>
+    view.hand(hand, at || {}, video.videoWidth, video.videoHeight),
 });
 $("answers").onpointermove = review.touch;
+const claude = claudePanel($, {
+  captions: transcript,
+  review,
+  fix: typing.fix,
+  say,
+});
+const palm = new PalmSign();
+let glanced = -Infinity;
+// An open palm held up starts a command.
+function palmHeld(time, aspect) {
+  if (!claude.on || claude.mode || !$("signs").checked || !hands) return false;
+  if (time - glanced < 160) return false;
+  glanced = time;
+  return palm.push({ time, hand: hands.detect(video, time), aspect });
+}
+const saveSigns = () =>
+  saveProfile("signs", {
+    on: $("signs").checked,
+    hand: handCal.profile,
+  }).catch(console.warn);
+const handCal = handPanel($, {
+  pointer,
+  save: saveSigns,
+  say,
+  begin() {
+    review.clear();
+    claude.cancel();
+  },
+});
 loadProfile("signs")
-  .then((saved) => saved && ($("signs").checked = saved.on))
+  .then((saved) => {
+    if (!saved) return;
+    $("signs").checked = saved.on;
+    handCal.restore(saved.hand);
+  })
   .catch(console.warn);
-$("signs").onchange = () =>
-  saveProfile("signs", { on: $("signs").checked }).catch(console.warn);
+$("signs").onchange = saveSigns;
 const video = document.querySelector("video");
 const ctx = $("overlay").getContext("2d");
-const view = makeView($("stage"), $("lens"), ctx, MESH_EDGES);
+const view = makeView($("stage"), [$("lens"), $("tracing")], ctx, MESH_EDGES);
 loadEyeMm().then((eyeMm) => eyeMm && view.calibrate(eyeMm));
 let recent = [];
 const segment = new Segmenter();
@@ -91,6 +137,7 @@ function send() {
       motion: current.motion,
       combine: !!current.second,
       final: current.final,
+      id: current.phrase,
       context: $("context").checked,
     },
     [current.pixels.buffer],
@@ -98,7 +145,10 @@ function send() {
 }
 function submit(job) {
   if (!job?.frames) {
-    if (job?.final && phrase) typing.finish(phrase, "", false);
+    if (job?.final && phrase) {
+      typing.finish(phrase, "", false);
+      if (claude.takes(phrase)) claude.cancel("No words seen. Try again.");
+    }
     return;
   }
   // Never hold a stale draft behind a newer draft or final transcript.
@@ -144,6 +194,10 @@ function fail(message) {
 reader.onerror = () =>
   fail("Decoder unavailable. Run npm run models and reopen Lipcontext.");
 reader.onmessage = async ({ data }) => {
+  if (data.again) {
+    if (data.again === reread.turn) reread.done(data.readings);
+    return;
+  }
   if (data.error) {
     console.error(data.error);
     fail("Could not run the sentence model. Run npm run models and reload.");
@@ -192,7 +246,13 @@ reader.onmessage = async ({ data }) => {
   const job = current;
   data = await flare.finish(data, job.second);
   current = null;
-  if (job.version === version && !isJunk(job)) {
+  if (claude.takes(job.phrase)) {
+    if (!job.final) claude.draft(data.text);
+    else {
+      typing.finish(job.phrase, "", false);
+      claude.command(data, job.phrase);
+    }
+  } else if (job.version === version && !isJunk(job)) {
     if (job.final) data = review.next(data);
     const text = data.text;
     $("speed").textContent =
@@ -205,12 +265,16 @@ reader.onmessage = async ({ data }) => {
       job.final ? (text, list) => typing.finish(job.phrase, text, list) : null,
     );
     if (job.final) {
-      if (text) review.caption(transcript.latest(), data, job.phrase);
+      if (text) {
+        const line = transcript.latest();
+        review.caption(line, data, job.phrase);
+        claude.caption(line, data, job.phrase);
+      }
       if (!text && active) say("No words detected. Try facing the light.");
       else if (active)
         say(
           $("signs").checked
-            ? "Wrong? Shake your head twice. Right? Carry on."
+            ? "Wrong? Shake your head, then type how it starts. Right? Carry on."
             : "Grey text is provisional. Pause to finish a line.",
         );
     }
@@ -224,6 +288,8 @@ function stop(finish = true) {
   active = resume = false;
   post("stop", { failed });
   review.clear();
+  handCal.ready(false);
+  claude.cancel();
   typing.clear();
   session++;
   video.srcObject?.getTracks().forEach((track) => track.stop());
@@ -248,13 +314,25 @@ function tick(id) {
       recent.push({ time });
       while (time - recent[0].time > 1500) recent.shift();
       const fps = recent.length > 10 ? Math.round(rate(recent)) : null;
+      const { videoWidth: w, videoHeight: h } = video;
+      const aspect = w / h;
+      if (document.body.classList.contains("dictating")) handCal.cancel();
+      // Hands need more of the picture than the face alone.
+      const area = handCal.active
+        ? { left: 0, top: 0, width: 1, height: 1 }
+        : review.isOpen
+          ? reachOf(aspect, handCal.profile?.area)
+          : null;
+      $("stage").classList.toggle("handy", !!area);
       const calibrating = view.update(face, frame, time, fps, {
         expressions: result.faceBlendshapes?.[0]?.categories,
         video,
-        outline: $("lines").checked,
-        guides: $("guides").checked,
+        // Lines over the menu are for the hand only.
+        outline: $("lines").checked && !review.isOpen,
+        guides: $("guides").checked && !area,
+        area,
       });
-      $("guide").hidden = !!frame;
+      $("guide").hidden = !!frame || !!area;
       if (time - lastSeen > 320 && lastSeen !== 0) {
         flush();
         crop = makeCropper();
@@ -264,28 +342,48 @@ function tick(id) {
         if (segment.active) flush();
         else segment.finish();
         state("Calibrating…");
+        handCal.cancel();
+        review.clear();
+      } else if (handCal.active) {
+        if (segment.active) flush();
+        else segment.finish();
+        state("Calibrating hand…");
+        const hand = hands.detect(video, time);
+        view.hand(hand, handCal.push({ time, hand, aspect }), w, h);
       } else if (
         review.frame({
           video,
           face,
           time,
-          aspect: video.videoWidth / video.videoHeight,
+          aspect,
+          area: view.area(w, h),
           speaking: segment.active,
         })
       ) {
         segment.finish();
         state("Lip reading paused");
+      } else if (claude.frame(time)) {
+        segment.finish();
+        state("Asking Claude…");
+      } else if (palmHeld(time, aspect)) {
+        flush();
+        claude.arm();
       } else if (!frame) state("Find your face");
       else {
         lastSeen = time;
         if (ready) {
           const wasActive = segment.active;
           const job = segment.push(frame);
-          if (!wasActive && segment.active) phrase = typing.begin();
+          if (!wasActive && segment.active) {
+            phrase = typing.begin();
+            claude.begin(phrase);
+          }
           submit(job);
           if (active)
             state(
-              segment.active ? "Reading lips" : current ? "Decoding…" : "Ready",
+              claude.mode === "armed"
+                ? "Mouth a command"
+                : segment.active ? "Reading lips" : current ? "Decoding…" : "Ready",
             );
         } else state("Loading model…");
       }
@@ -358,6 +456,7 @@ async function start() {
         : "Starting local English model…",
     );
     if (ready) post("ready");
+    handCal.ready(!!hands);
     tick(id);
   } catch (e) {
     if (id !== session) return;
@@ -375,6 +474,7 @@ $("clear").onclick = () => {
   version++;
   queue = [];
   segment.finish();
+  claude.cancel();
   review.clear();
   transcript.clear();
   typing.clear();

@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { HeadSigns } from "./head.js";
+import { ThumbSigns } from "./hand.js";
 import { avoid, makeReview, WAIT, WATCH } from "./review.js";
 
 // One caption on screen, with stand-ins for the camera models and the menu.
-function setup({ on = true, words } = {}) {
+function setup({ on = true, words, real = {} } = {}) {
   const log = [];
   let head = null,
     hand = null;
@@ -43,6 +45,7 @@ function setup({ on = true, words } = {}) {
     pose: () => ({}),
     head: signs(() => head),
     thumbs: signs(() => hand && hand.thumb),
+    ...real,
     pointer: { push: ({ hand }) => ({ visible: !!hand }), reset() {} },
   });
   const reading = {
@@ -186,4 +189,32 @@ test("a wrong word is also offered what the other sentences had there", () => {
   app.press("onWord");
   app.press("onPick", 1);
   assert.deepEqual(app.panel.menu.options.map((o) => o.text), ["The boat went out."]);
+});
+
+test("a long shake opens the menu and does not count twice", () => {
+  const yaw = (t) => 16 * Math.sin((t / 1000) * 2 * Math.PI * 2);
+  let now = 0;
+  const app = setup({
+    real: { head: new HeadSigns(), pose: () => ({ yaw: yaw(now), pitch: 0, roll: 0 }) },
+  });
+  app.caption();
+  for (; now < 4000; now += 40) app.frame(now);
+  assert.equal(app.panel.isOpen, true);
+  assert.deepEqual(kinds(app.log), ["drop"]);
+});
+
+test("a thumb held down opens the menu and does not count twice", () => {
+  // A fist with the thumb pointing down, as 21 points.
+  const at = (x, y) => ({ x, y, z: 0 });
+  const finger = (y) => [at(0.5, y), at(0.4, y), at(0.44, y), at(0.49, y)];
+  const down = [
+    at(0.65, 0.4),
+    at(0.6, 0.45), at(0.56, 0.52), at(0.56, 0.62), at(0.56, 0.72),
+    ...finger(0.45), ...finger(0.41), ...finger(0.37), ...finger(0.33),
+  ];
+  const app = setup({ real: { thumbs: new ThumbSigns() } });
+  app.caption();
+  for (let t = 0; t < 4000; t += 40) app.frame(t, null, down);
+  assert.equal(app.panel.isOpen, true);
+  assert.deepEqual(kinds(app.log), ["drop"]);
 });

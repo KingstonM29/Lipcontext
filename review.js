@@ -43,8 +43,10 @@ export function makeReview(parts) {
     looked = -Infinity,
     rejected = null;
 
+  // Head and thumb signs are not reset here: one that is still going on would
+  // count twice, and the second "no" removes the caption.
   function rest() {
-    for (const signs of [head, thumbs, pointer]) signs.reset();
+    pointer.reset();
     looked = -Infinity;
   }
   function done() {
@@ -165,6 +167,8 @@ export function makeReview(parts) {
     },
     clear() {
       rejected = null;
+      head.reset();
+      thumbs.reset();
       if (item) done();
     },
   };

@@ -12,6 +12,8 @@ fetch() {
 }
 fetch https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task public/models/face.task
 echo '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff  public/models/face.task' | shasum -a 256 -c -
+fetch https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task public/models/hand.task
+echo 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1  public/models/hand.task' | shasum -a 256 -c -
 for file in config.json tokenizer.json tokenizer_config.json onnx/model_quantized.onnx; do
   echo "Checking $file"
   fetch "https://huggingface.co/Xenova/bert-base-uncased/resolve/ab680a327acc2d9c3bd279ffb1cd43454181f743/$file" "$dir/$file"

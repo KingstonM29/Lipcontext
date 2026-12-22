@@ -48,6 +48,7 @@ export function caption(readings, spellings = []) {
     unsure: (readings[0]?.words ?? []).flatMap(({ sure }, i) =>
       sure < DOUBT ? [i] : [],
     ),
+    readings: paths,
   };
 }
 

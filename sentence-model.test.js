@@ -32,6 +32,11 @@ test("the best sentence carries lookalike words and the ones it doubts", () => {
     slots: [{ index: 3, options: [{ word: "bat", gap: 0.4 }] }],
     unsure: [3],
     choices: [[], [], ["was"], ["bat", "at"]],
+    readings: [
+      { text: "i saw a pat", score: -1 },
+      { text: "i saw a bat", score: -1.4 },
+      { text: "i was at", score: -1.5 },
+    ],
   });
 });
 test("no reading means no words", () => {
@@ -40,6 +45,7 @@ test("no reading means no words", () => {
     slots: [],
     unsure: [],
     choices: [],
+    readings: [],
   });
 });
 test("quick spellings add choices without changing the sentence", () => {
@@ -51,4 +57,5 @@ test("quick spellings add choices without changing the sentence", () => {
   assert.equal(data.text, "pat");
   assert.deepEqual(data.choices, [["mat", "bat"]]);
   assert.deepEqual(data.slots, []);
+  assert.deepEqual(data.readings, [{ text: "pat", score: -1 }]);
 });

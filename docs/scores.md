@@ -40,10 +40,25 @@ The same 400 held-out LRS3 clips contain 2,945 reference words. Each reader saw 
 | Combined, before context | 619 | 21.0% |
 | Combined with context | 616 | 20.9% |
 
-The combined captions had 135 fewer edits, an 18% relative reduction. Of 400 clips, 98 had fewer errors, 42 had more, and 260 had the same error count. Exact normalized sentences increased from 172 to 182. Resampling the same clip pairs 10,000 times gave a 95% bootstrap interval of 2.6 to 6.7 percentage points for the reduction. This measures variation within this spoken-video sample. Accuracy on fresh silent speech and webcam crops remains unmeasured.
+The combined captions had 135 fewer edits, an 18% relative reduction. Of 400 clips, 98 had fewer errors, 42 had more, and 260 had the same error count. Exact normalized sentences increased from 172 to 182. Resampling the same clip pairs 10,000 times gave a 95% bootstrap interval of 2.6 to 6.7 percentage points for the reduction. This measures variation within this spoken-video sample. Fresh silent speech is [much harder](#silent-mouthing), and webcam crops remain unmeasured.
 
 We ran Auto-AVSR in Node with three ONNX intra-op threads and FLARE in PyTorch on CPU with four threads. We saved hypotheses in the test workspace to score the same outputs with and without combining. The paired baseline differs slightly from the earlier 25.7% run. Runtime and thread settings can affect quantized decoding. The FLARE beam width was eight. On the separate 261 tuning clips we tried different score scales and model weights. We chose a 45% weight for Auto-AVSR and 55% for FLARE. The app picks the complete candidate with the lowest expected number of word edits across the two distributions, then applies context. On a missing second result it keeps Auto-AVSR.
 
 ### Check your own silent speech
 
 After installing the optional reader, keep several **Practice** prompts in order. Run `npm run score -- --flare --part test` to compare the same held-out clips across models. Every fifth prompt is a test phrase. For a public benchmark directory use `npm run score -- <folder> --flare --part test`. The command prints examples locally and reports how many captions improved or worsened. It leaves personal learning and the phrase list out of the comparison. Small samples can move substantially with a single word.
+
+## Sentences offered after a wrong caption
+
+A head shake offers three other sentences. These counts cover only the held-out LRS3 clips whose caption was wrong, before the last context pass.
+
+| Reader | Wrong captions | One of the three is exactly right | Word edits if the best is picked |
+|---|---:|---:|---:|
+| Auto-AVSR | 228 of 400 | 39 (17%) | 751 → 599 |
+| Auto-AVSR and FLARE | 221 of 400 | 67 (30%) | 619 → 401 |
+
+A fourth sentence would add 2 and 9 right ones. Even with every sentence the readers considered, the right one is there 20% and 42% of the time. These people spoke aloud, so expect less when mouthing silently. The way to choose was picked on the separate tuning clips.
+
+## Silent mouthing
+
+Auto-AVSR alone, without context, got 78.5% of words wrong on 98 silently mouthed clips from [SoniSpeech](https://arxiv.org/html/2608.00803). One sentence in a hundred was exact. All clips show the same person in two sessions, so this is a rough figure. It is about three times the error rate on people speaking aloud.

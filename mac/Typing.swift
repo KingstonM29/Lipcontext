@@ -44,23 +44,36 @@ struct Target {
 final class Typing {
     private let focus: () -> Target?
     private let replace: (Target, String) -> Bool
+    private let select: (Target, NSRange) -> String?
 
     init(focus: @escaping () -> Target? = Target.focused,
          replace: @escaping (Target, String) -> Bool = { target, content in
              // Native text replacement only. No clipboard, Return, paste or Send.
              AXUIElementSetAttributeValue(target.field, kAXSelectedTextAttribute as CFString,
                                           content as CFString) == .success
+         },
+         select: @escaping (Target, NSRange) -> String? = { target, range in
+             // Read back only the range being fixed.
+             var range = CFRange(location: range.location, length: range.length)
+             guard let value = AXValueCreate(.cfRange, &range),
+                   AXUIElementSetAttributeValue(target.field, kAXSelectedTextRangeAttribute as CFString, value) == .success
+             else {return nil}
+             return attribute(target.field, kAXSelectedTextAttribute) as? String
          }) {
         self.focus = focus
         self.replace = replace
+        self.select = select
     }
 
     var pending:[Int:Target]=[:]
     var last:Target?
     var previousList=false
+    // The latest phrase this app typed, kept only so it can be fixed.
+    private var typed:(id:Int,prefix:String,content:String)?
     func clear(){
         pending.removeAll()
         last=nil
+        typed=nil
         previousList=false
     }
     @discardableResult
@@ -78,14 +91,42 @@ final class Typing {
         let trimmed=text.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !trimmed.isEmpty,trimmed.utf16.count<=1200 else {return "No text inserted."}
         let continued=last.map{$0.sameField(target) && $0.position==target.position} ?? false
-        let prefix=continued ? ((list || previousList) ? "\n" : " ") : ""
+        // A removed phrase leaves its place to the next one.
+        let gap=typed.flatMap{$0.content.isEmpty ? $0.prefix : nil}
+        let prefix=continued ? gap ?? ((list || previousList) ? "\n" : " ") : ""
         let content=prefix+trimmed
         guard replace(target, content)
         else {return "Cannot insert here. Use Copy in Lipcontext."}
-        let next=Target(pid:target.pid,field:target.field,position:target.position+content.utf16.count,app:target.app)
-        for (key,item) in pending where item.sameField(target) && item.position==target.position {pending[key]=next}
-        last=next
+        moved(from:target,by:content.utf16.count)
+        typed=(id,prefix,content)
         previousList=list
         return "Inserted in " + target.app
+    }
+    // Phrases already under way expect the cursor after the new text.
+    private func moved(from target:Target,by count:Int){
+        let next=Target(pid:target.pid,field:target.field,position:target.position+count,app:target.app)
+        for (key,item) in pending where item.sameField(target) && item.position==target.position {pending[key]=next}
+        last=next
+    }
+    // Replace the latest phrase, if the cursor is still right after it and the
+    // text is unchanged. Anything else is left alone.
+    @discardableResult
+    func fix(_ id:Int,_ text:String) -> String {
+        guard let old=typed,old.id==id,let target=focus(),let last,
+              last.sameField(target),last.position==target.position
+        else {return "Typed text not changed · the cursor moved."}
+        let trimmed=text.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard trimmed.utf16.count<=1200 else {return "Typed text not changed."}
+        let content=trimmed.isEmpty ? "" : old.prefix+trimmed
+        let length=old.content.utf16.count
+        guard select(target,NSRange(location:target.position-length,length:length)) == old.content,
+              replace(target,content)
+        else {
+            _=select(target,NSRange(location:target.position,length:0))
+            return "Typed text not changed · edit it by hand."
+        }
+        moved(from:target,by:content.utf16.count-length)
+        typed=(id,old.prefix,content)
+        return (trimmed.isEmpty ? "Removed from " : "Fixed in ") + target.app
     }
 }

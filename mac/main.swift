@@ -300,7 +300,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
             checkClosing()
             return
         }
-        if checking && kind != "begin" && kind != "finish" { return }
+        if checking && !["begin","finish","fix"].contains(kind) { return }
         switch kind {
         case "ready": button.isEnabled=true
         case "camera":
@@ -314,6 +314,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
         default:
             guard enabled || checking,let id=data["id"] as? Int else {return}
             if kind=="begin" {status.stringValue=typing.begin(id)}
+            if kind=="fix",let text=data["text"] as? String {status.stringValue=typing.fix(id,text)}
             if kind=="finish",let text=data["text"] as? String{
                 status.stringValue=typing.insert(id,text,list:data["list"] as? Bool ?? false)
             }

@@ -26,14 +26,14 @@ final class SettingsBridge: NSObject, WKScriptMessageHandlerWithReply {
             replyHandler(true, nil)
         case "readProfile", "writeProfile":
             guard message.frameInfo.request.url == origin,
-                  let name = data["name"] as? String, ["calibration", "learning"].contains(name)
+                  let name = data["name"] as? String, ["calibration", "learning", "signs"].contains(name)
             else { replyHandler(nil, "Unknown profile."); return }
             if kind == "readProfile" {
                 replyHandler(defaults.string(forKey: name) ?? "", nil)
                 return
             }
             guard let value = data["value"] as? String,
-                  value.utf8.count <= (name == "calibration" ? 4096 : 512000)
+                  value.utf8.count <= (name == "learning" ? 512000 : 4096)
             else { replyHandler(nil, "Profile too large."); return }
             if value.isEmpty { defaults.removeObject(forKey: name) }
             else { defaults.set(value, forKey: name) }
@@ -54,7 +54,7 @@ final class SettingsBridge: NSObject, WKScriptMessageHandlerWithReply {
         try { await ask({kind:"set", eyeMm:200}); return "bad size was accepted" } catch {}
         await ask({kind:"set", eyeMm:62.5});
         if ((await ask({kind:"get"})) !== 62.5) return "size was not saved";
-        for (const name of ["learning", "calibration"]) {
+        for (const name of ["learning", "calibration", "signs"]) {
             await ask({kind:"writeProfile", name, value:"{}"});
             if (await ask({kind:"readProfile", name}) !== "{}") return "profile missing";
             await ask({kind:"writeProfile", name, value:""});

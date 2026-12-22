@@ -1,0 +1,189 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { avoid, makeReview, WAIT, WATCH } from "./review.js";
+
+// One caption on screen, with stand-ins for the camera models and the menu.
+function setup({ on = true, words } = {}) {
+  const log = [];
+  let head = null,
+    hand = null;
+  const panel = {
+    isOpen: false,
+    open(menu) {
+      Object.assign(panel, { isOpen: true, menu });
+    },
+    openWords(menu) {
+      Object.assign(panel, { isOpen: true, menu });
+    },
+    close: () => (panel.isOpen = false),
+    point: (at) => (panel.at = at),
+  };
+  const press = (name, ...args) => {
+    panel.isOpen = false;
+    panel.menu[name](...args);
+  };
+  const line = { text: "the vote went out" };
+  const captions = {
+    shown: () => "The vote went out.",
+    words: () => words ?? [{ text: "vote", others: ["boat"] }],
+    rewrite: (target, text, done) => {
+      log.push(["rewrite", text]);
+      done(text);
+    },
+  };
+  const signs = (read) => ({ push: () => read(), reset() {} });
+  const review = makeReview({
+    panel,
+    captions,
+    enabled: () => on,
+    fix: (key, text) => log.push(["fix", key, text]),
+    drop: () => log.push(["drop"]),
+    say: () => {},
+    hands: () => ({ detect: () => (log.push(["look"]), hand) }),
+    pose: () => ({}),
+    head: signs(() => head),
+    thumbs: signs(() => hand && hand.thumb),
+    pointer: { push: ({ hand }) => ({ visible: !!hand }), reset() {} },
+  });
+  const reading = {
+    text: line.text,
+    readings: [
+      { text: "the vote went out", score: 0 },
+      { text: "the boat went out", score: -1 },
+    ],
+  };
+  return {
+    log,
+    panel,
+    press,
+    review,
+    caption: () => review.caption(line, reading, 7),
+    frame(time, signed = null, seen = null) {
+      head = signed;
+      hand = seen;
+      return review.frame({ time, face: [], aspect: 1.5 });
+    },
+  };
+}
+const kinds = (log) => log.map(([kind]) => kind).filter((k) => k !== "look");
+
+test("a shake opens the menu, a pick changes the caption and typed text", () => {
+  const app = setup();
+  app.caption();
+  assert.equal(app.frame(1000), false);
+  assert.equal(app.frame(2000, "no"), true);
+  assert.equal(app.panel.menu.options[0].text, "the boat went out");
+  assert.equal(app.frame(2100), true, "lip reading waits for the menu");
+  app.press("onPick", "the boat went out");
+  assert.deepEqual(app.log.filter(([k]) => k !== "look"), [
+    ["drop"],
+    ["rewrite", "the boat went out"],
+    ["fix", 7, "the boat went out"],
+  ]);
+  assert.equal(app.frame(2200), false);
+});
+
+test("signs do nothing without a recent caption or when switched off", () => {
+  const none = setup();
+  none.frame(0, "no");
+  const late = setup();
+  late.caption();
+  late.frame(0);
+  late.frame(WATCH + 1, "no");
+  const off = setup({ on: false });
+  off.caption();
+  off.frame(0, "no");
+  for (const app of [none, late, off]) {
+    assert.equal(app.panel.isOpen, false);
+    assert.deepEqual(app.log.filter(([k]) => k !== "look"), []);
+  }
+  assert.deepEqual(none.log, [], "hands are not tracked either");
+  assert.deepEqual(off.log, []);
+});
+
+test("a nod accepts the caption and ends the watch", () => {
+  const app = setup();
+  app.caption();
+  app.frame(0, "yes");
+  app.frame(1000, "no");
+  assert.equal(app.panel.isOpen, false);
+  assert.deepEqual(kinds(app.log), ["drop"]);
+});
+
+test("a thumb works like the head", () => {
+  const app = setup();
+  app.caption();
+  app.frame(0, null, { thumb: "no" });
+  assert.equal(app.panel.isOpen, true);
+  app.frame(1000, null, { thumb: "yes" });
+  assert.equal(app.panel.isOpen, false);
+  assert.deepEqual(kinds(app.log), ["drop"]);
+});
+
+test("a second shake means none of these, and those are not offered next time", () => {
+  const app = setup();
+  app.caption();
+  app.frame(0, "no");
+  app.frame(1000, "no");
+  assert.equal(app.panel.isOpen, false);
+  assert.deepEqual(app.log.at(-1), ["fix", 7, ""]);
+  const next = app.review.next({
+    text: "the vote went out",
+    unsure: [1],
+    readings: ["the vote went out", "the boat went out", "the goat went out"].map(
+      (text, i) => ({ text, score: -i }),
+    ),
+  });
+  assert.equal(next.text, "the goat went out");
+  // Only the very next phrase is a repeat.
+  assert.equal(app.review.next({ text: "the vote went out" }).text, "the vote went out");
+});
+
+test("an unused menu closes by itself and keeps the caption", () => {
+  const app = setup();
+  app.caption();
+  app.frame(0, "no");
+  app.frame(WAIT - 100, null, {});
+  assert.equal(app.frame(WAIT + 100), true, "a visible hand keeps it open");
+  assert.equal(app.frame(2 * WAIT), false);
+  assert.equal(app.panel.isOpen, false);
+  assert.deepEqual(kinds(app.log), ["drop"]);
+});
+
+test("one wrong word can be chosen and replaced", () => {
+  const app = setup({
+    words: [
+      { text: "the", others: [] },
+      { text: "vote", others: ["boat", "note"] },
+      { text: "went", others: [] },
+      { text: "out", others: [] },
+    ],
+  });
+  app.caption();
+  app.frame(0, "no");
+  app.press("onWord");
+  assert.deepEqual(app.panel.menu.words, ["the", "vote", "went", "out"]);
+  app.press("onPick", 1);
+  assert.deepEqual(
+    app.panel.menu.options.map((o) => o.text),
+    ["the boat went out", "the note went out"],
+  );
+  assert.deepEqual(app.panel.menu.options[0].parts.filter((p) => p.changed).length, 1);
+});
+
+test("avoid keeps the reading when every sentence was turned down", () => {
+  const reading = { text: "a", readings: [{ text: "a" }, { text: "b" }] };
+  assert.equal(avoid(reading, ["A.", "b"]).text, "a");
+  assert.equal(avoid(reading, ["A."]).text, "b");
+});
+
+test("a wrong word is also offered what the other sentences had there", () => {
+  const app = setup({
+    words: ["The", "vote", "went", "out."].map((text) => ({ text, others: [] })),
+  });
+  app.caption();
+  app.frame(0, "no");
+  app.press("onWord");
+  app.press("onPick", 1);
+  assert.deepEqual(app.panel.menu.options.map((o) => o.text), ["The boat went out."]);
+});

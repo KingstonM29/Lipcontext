@@ -74,8 +74,10 @@ self.onmessage = async ({ data }) => {
         ]);
     } else if (data.context && result.text)
       result.slots = alternatives(result.text, beamSearch(visual, tokens));
-    if (data.final && book.length && result.text && !data.check) {
-      const [free] = spellings ?? beamSearch(visual, tokens, 40);
+    if (data.final && result.text && !data.check) {
+      spellings ??= beamSearch(visual, tokens, 40);
+      result.readings ??= spellings;
+      const [free] = spellings;
       const phrase = findPhrase(visual, tokens.length, book, free.score);
       if (phrase) result = asCaption(phrase, result);
     }

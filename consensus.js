@@ -33,7 +33,11 @@ export function consensus(auto, flare) {
         (r, v) => r + v.probability * errors(text, v.text).errors,
         0,
       );
-      return { text, score: -risk * 5 };
+      const chance = votes.reduce(
+        (sum, v) => sum + (v.text === text ? v.probability : 0),
+        0,
+      );
+      return { text, score: -risk * 5, chance };
     })
     .sort((x, y) => y.score - x.score);
 }
@@ -63,5 +67,18 @@ export function combine(reading, flare) {
       ].slice(0, 5);
     return aligned ? reading.samples?.[i] : null;
   });
-  return { text, slots, choices: options, unsure, samples, combined: true };
+  // Risk favours sentences close to all the others. For offering a few to pick
+  // from, how likely each one is alone finds the right one more often.
+  const readings = paths
+    .map(({ text, chance }) => ({ text, score: Math.log(chance) }))
+    .sort((a, b) => b.score - a.score);
+  return {
+    text,
+    slots,
+    choices: options,
+    unsure,
+    samples,
+    readings,
+    combined: true,
+  };
 }

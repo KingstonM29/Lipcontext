@@ -42,6 +42,20 @@ test("keep saved phrases, blank readings, and one-model fallbacks untouched", ()
   for (const f of [null, [], [[0, ""]], [[NaN, "bad"]]])
     assert.equal(combine(reading, f), reading);
 });
+test("the other sentences keep both models' votes, likeliest first", () => {
+  const { text, readings } = combine(reading, [
+    [-0.2, "i saw a cat"],
+    [-0.21, "i saw a bat"],
+  ]);
+  assert.equal(text, "i saw a bat");
+  assert.deepEqual(
+    readings.map((r) => r.text),
+    ["i saw a bat", "i saw a cat", "i saw a pat"],
+  );
+  const chances = readings.map((r) => Math.exp(r.score));
+  assert.ok(Math.abs(chances.reduce((a, b) => a + b) - 1) < 1e-9);
+  assert.deepEqual(chances, chances.toSorted((a, b) => b - a));
+});
 test("a changed word is highlighted without borrowing a different word's training example", () => {
   const out = combine(reading, [[0, "i saw a bat"]]);
   assert.equal(out.text, "i saw a bat");

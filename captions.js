@@ -205,7 +205,65 @@ export function captions(toggle, status, final, draft, paper, fixer, learning) {
     }
     redraw();
   };
+  // The words of a finished line, with what else each could have been.
+  function wordsOf(line) {
+    const shown = (toggle.checked ? line.revised : line.text).split(" "),
+      read = line.text.split(" ");
+    return shown.flatMap((word, i) => {
+      const now = line.fixes.get(i) ?? word;
+      if (!now) return [];
+      const others = [word, read[i], line.hints?.[i], ...(line.choices[i] ?? [])];
+      return {
+        text: now,
+        others: [...new Set(others)].filter((other) => other && other !== now),
+      };
+    });
+  }
   return {
+    // The line a sign would be about. Lists are fixed by hand.
+    latest() {
+      const line = lines.at(-1);
+      return line && !line.note && line.node.textContent.trim() ? line : null;
+    },
+    shown: (line) => line.node.textContent.trim(),
+    words: wordsOf,
+    // Replace a whole finished line. Empty text removes it.
+    rewrite(line, text, done) {
+      if (!lines.includes(line)) return;
+      fixer.close();
+      if (current?.line === line) current.valid = false;
+      queue = queue.filter((job) => job.line !== line);
+      complete(line);
+      const same = text.split(" ").length === line.text.split(" ").length;
+      // A saved phrase keeps the punctuation the person gave it.
+      const saved = /[^a-z' ]/.test(text);
+      Object.assign(line, {
+        done,
+        text,
+        revised: text,
+        phrase: saved ? text : undefined,
+        choices: same ? line.choices : [],
+        fixes: new Map(),
+        slots: [],
+        suggestions: [],
+        unsure: [],
+        tags: [],
+        samples: null,
+        hints: null,
+      });
+      if (!text) {
+        lines.splice(lines.indexOf(line), 1);
+        line.node.remove();
+        line.node.textContent = "";
+        complete(line);
+      } else {
+        display(line);
+        // The words are settled. This pass only adds punctuation.
+        if (toggle.checked && !saved) queue.push({ line, valid: true });
+        else complete(line);
+      }
+      pump();
+    },
     render(data, isFinal, done) {
       if (current && !current.line.final) current.valid = false;
       queue = queue.filter((job) => job.line.final);

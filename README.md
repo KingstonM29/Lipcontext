@@ -30,6 +30,19 @@ The last command installs the app in **Applications**. Open it from there next t
 5. Open **Your phrases** and add sentences you say often, one per line. When you mouth one, the app checks this list before guessing freely. It uses a saved sentence only when your lips fit it nearly as well as the best free reading and clearly better than the others. The list stays on this Mac.
 6. For the original single-word experiment, open **Word lab**. Its text demo compares bat, pat and mat using the surrounding sentence.
 
+### Fix a caption without the keyboard
+
+**Head and hand controls** is on by default. Use it within 8 seconds of a finished caption.
+
+- **Wrong:** shake your head side to side twice, or hold a thumb down. Lip reading pauses and up to three other sentences appear. Words that differ from the caption are bold.
+- **Right:** just carry on. You can also nod twice or hold a thumb up. With the menu open, that keeps the caption.
+- **Choose:** point with your index finger until a row turns white, then pinch your thumb and finger together. The mouse, the keys 1 to 3 and Escape also work.
+- **None of them:** shake your head again or choose **Say it again**. The caption is removed, and those sentences are avoided the next time. **Fix one word** asks which word is wrong. **Remove** deletes the caption.
+
+The menu closes after 12 seconds without use. If **Type at cursor** already typed the caption, the text in the other app is replaced too, but only if the cursor is still right after it and nothing there has changed.
+
+Hands are tracked on this Mac, only while a caption can still be fixed. The head and hand rules were tested on simulated movements, not on real people, so expect missed or false signs. The right sentence is often not among the three. See [how often it is](docs/scores.md#sentences-offered-after-a-wrong-caption).
+
 ### Try two pretrained sentence readers on Apple silicon
 
 For fewer manual corrections, quit Lipcontext completely and run `./Start.command --flare` from the repo once. This needs Python 3.11–3.14 with pip and venv, in addition to the standard Mac setup. Set `PYTHON=python3.13` before the command if needed. Allow about 6 GB of extra disk space. The optional setup downloads the 4.85 GB [FLARE Large Transformer checkpoint](https://huggingface.co/Anony94/FLARE-checkpoints), verifies its SHA-256 and sets up an isolated PyTorch runtime. It tests the weights before opening the app.
@@ -82,6 +95,7 @@ What I need
 ## How live captions work
 
 - [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) locates the eyes and lips. The overlay is drawn separately from the camera image. The input is an aligned, grayscale 88×88 mouth crop resampled to 25 frames per second.
+- [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds the fingertip and thumb for the correction menu. `head.js` and `hand.js` hold the rules for nods, shakes, thumbs and pinches.
 - Relative changes in mouth opening and width start a segment. After a short pre-roll, the app requests drafts about every 1.3 seconds while motion continues. Pauses close a phrase. Long stretches split after at most about seven seconds, which can cut words in half.
 - A browser worker runs [Auto-AVSR](https://github.com/mpc001/auto_avsr) through ONNX Runtime Web and decodes subword predictions with greedy CTC for the grey draft. Pending drafts are replaced with newer ones if decoding lags. Timing depends on your device. Facial motion can trigger false captions, and words with similar lip shapes are ambiguous.
 - When a phrase ends, the model's own sentence decoder reads it again one word piece at a time. Each step weighs the lips and the words so far, a subword language model, and the CTC spelling, and keeps the ten best sentences. The graphs in `sentence/` hold no weights. Setup reads those from the [original checkpoint](https://huggingface.co/Amanvir/LRS3_V_WER19.1) and its [language model](https://huggingface.co/Amanvir/lm_en_subword) and stores them in 8 bits. If they cannot load, finished phrases use the quick reading.

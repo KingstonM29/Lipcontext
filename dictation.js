@@ -6,6 +6,7 @@ export function post(kind, data = {}) {
 
 export function dictation(send) {
   let id = 0;
+  let sent = null;
   const pending = new Map();
   return {
     begin() {
@@ -21,10 +22,19 @@ export function dictation(send) {
       for (const [id, result] of pending) {
         if (result === null) break;
         pending.delete(id);
+        if (result.text) sent = id;
         send("finish", { id, ...result });
       }
     },
+    // Change the latest phrase. The Mac app checks that its own text is still
+    // right before the cursor, and replaces only that. Empty text removes it.
+    fix(key, text) {
+      const waiting = pending.get(key);
+      if (waiting) waiting.text = text;
+      else if (key === sent) send("fix", { id: key, text });
+    },
     clear() {
+      sent = null;
       pending.clear();
       send("reset");
     },

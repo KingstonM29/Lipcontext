@@ -2,11 +2,16 @@ import { dictation, post } from "./dictation.js";
 import { flarePanel } from "./flare.js";
 import { learningPanel } from "./learning.js";
 import { captions } from "./captions.js";
+import { makeAnswers } from "./answers-panel.js";
+import { Pointer, ThumbSigns } from "./hand.js";
+import { createHandTracker } from "./hand-tracker.js";
+import { headPose, HeadSigns } from "./head.js";
+import { makeReview } from "./review.js";
 import { makeFixer } from "./fix.js";
 import { makeCropper } from "./mouth.js";
 import { rate } from "./practice-take.js";
 import { frameTime, Segmenter, resample } from "./speech.js";
-import { loadEyeMm, loadPhrases } from "./settings.js";
+import { loadEyeMm, loadPhrases, loadProfile, saveProfile } from "./settings.js";
 import { createTracker, MESH_EDGES } from "./tracker.js";
 import { makeView } from "./view.js";
 
@@ -29,6 +34,25 @@ const transcript = captions(
   makeFixer($("fix")),
   learning,
 );
+const review = makeReview({
+  panel: makeAnswers($("answers")),
+  captions: transcript,
+  enabled: () => $("signs").checked,
+  hands: () => hands,
+  fix: typing.fix,
+  drop,
+  say,
+  pose: headPose,
+  head: new HeadSigns(),
+  thumbs: new ThumbSigns(),
+  pointer: new Pointer(),
+});
+$("answers").onpointermove = review.touch;
+loadProfile("signs")
+  .then((saved) => saved && ($("signs").checked = saved.on))
+  .catch(console.warn);
+$("signs").onchange = () =>
+  saveProfile("signs", { on: $("signs").checked }).catch(console.warn);
 const video = document.querySelector("video");
 const ctx = $("overlay").getContext("2d");
 const view = makeView($("stage"), $("lens"), ctx, MESH_EDGES);
@@ -39,6 +63,7 @@ const reader = new Worker(new URL("./reader.worker.js", import.meta.url), {
   type: "module",
 });
 let tracker,
+  hands,
   ready = false,
   failed = false,
   active = false,
@@ -48,8 +73,11 @@ let tracker,
   lastSeen;
 let current = null,
   queue = [],
-  version = 0;
-const say = (text) => ($("message").textContent = text);
+  version = 0,
+  junk = [0, 0]; // Phrases after the first number, up to the second
+function say(text) {
+  $("message").textContent = text;
+}
 const state = (text) => ($("state").textContent = text);
 function send() {
   if (current || !queue.length) return;
@@ -93,6 +121,16 @@ function submit(job) {
 function flush() {
   if (segment.active) submit({ frames: segment.finish(), final: true });
   else segment.finish();
+}
+const isJunk = (job) => job.phrase > junk[0] && job.phrase <= junk[1];
+// A nod or shake moves the mouth too. Forget whatever was read since the
+// caption it was about.
+function drop(key) {
+  segment.finish();
+  junk = [key, phrase];
+  for (let id = key + 1; id <= phrase; id++) typing.finish(id, "", false);
+  queue = queue.filter((job) => !isJunk(job));
+  transcript.render({ text: "" }, false);
 }
 function fail(message) {
   if (window.lipcontextCheck) post("error", { text: message });
@@ -154,7 +192,8 @@ reader.onmessage = async ({ data }) => {
   const job = current;
   data = await flare.finish(data, job.second);
   current = null;
-  if (job.version === version) {
+  if (job.version === version && !isJunk(job)) {
+    if (job.final) data = review.next(data);
     const text = data.text;
     $("speed").textContent =
       (data.combined ? "FLARE + Auto · " : "") +
@@ -166,8 +205,14 @@ reader.onmessage = async ({ data }) => {
       job.final ? (text, list) => typing.finish(job.phrase, text, list) : null,
     );
     if (job.final) {
+      if (text) review.caption(transcript.latest(), data, job.phrase);
       if (!text && active) say("No words detected. Try facing the light.");
-      else if (active) say("Grey text is provisional. Pause to finish a line.");
+      else if (active)
+        say(
+          $("signs").checked
+            ? "Wrong? Shake your head twice. Right? Carry on."
+            : "Grey text is provisional. Pause to finish a line.",
+        );
     }
   }
   send();
@@ -178,6 +223,7 @@ reader.postMessage({ init: true });
 function stop(finish = true) {
   active = resume = false;
   post("stop", { failed });
+  review.clear();
   typing.clear();
   session++;
   video.srcObject?.getTracks().forEach((track) => track.stop());
@@ -218,6 +264,17 @@ function tick(id) {
         if (segment.active) flush();
         else segment.finish();
         state("Calibrating…");
+      } else if (
+        review.frame({
+          video,
+          face,
+          time,
+          aspect: video.videoWidth / video.videoHeight,
+          speaking: segment.active,
+        })
+      ) {
+        segment.finish();
+        state("Lip reading paused");
       } else if (!frame) state("Find your face");
       else {
         lastSeen = time;
@@ -248,6 +305,9 @@ async function checkTracker() {
   canvas.getContext("2d").fillRect(0, 0, 300, 150);
   check.detectForVideo(canvas, performance.now());
   check.close();
+  const hand = await createHandTracker();
+  hand.detect(canvas, performance.now());
+  hand.close();
 }
 async function start() {
   const id = ++session;
@@ -275,7 +335,16 @@ async function start() {
     await video.play();
     if (id !== session) return;
     state("Loading tracker…");
-    tracker ??= await createTracker(true);
+    // Loading a model can hold up the page, so load both before reading lips.
+    // Captions and head signs work without the hand model.
+    [tracker, hands] = await Promise.all([
+      tracker ?? createTracker(true),
+      hands ??
+        createHandTracker().catch((e) => {
+          console.warn("Hand controls unavailable", e);
+          return null;
+        }),
+    ]);
     if (id !== session) return;
     // Twice the camera size keeps the guides sharp when the face is enlarged.
     ctx.canvas.width = video.videoWidth * 2;
@@ -306,6 +375,7 @@ $("clear").onclick = () => {
   version++;
   queue = [];
   segment.finish();
+  review.clear();
   transcript.clear();
   typing.clear();
   $("speed").textContent = "";

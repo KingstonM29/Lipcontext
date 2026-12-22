@@ -1,0 +1,232 @@
+/* The menu for a caption that came out wrong. */
+#answers {
+  position: fixed;
+  z-index: 3;
+  inset: 12px 0 auto;
+  margin: auto;
+  width: min(1100px, 94%);
+  height: min(600px, 72vh);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: #1c1c1c;
+  border: 1px solid #4c4c4c;
+  border-radius: 22px;
+  box-shadow: 0 14px 60px #000;
+  font-size: 28px;
+  line-height: 1.3;
+}
+#answers[hidden],
+#answers [hidden] {
+  display: none;
+}
+#answers:focus {
+  outline: none;
+}
+.answersTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-left: 6px;
+}
+#answers h2 {
+  font-size: 17px;
+  color: #fff;
+}
+#answers p {
+  margin: 2px 0 0;
+}
+.answersShown {
+  color: #b8b8b8;
+  font-size: 17px;
+}
+.answersShown,
+.answersText {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.answersBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#answers button {
+  padding: 8px 16px;
+  font-size: 18px;
+  color: #fff;
+  background: #333;
+  border-radius: 14px;
+}
+#answers .answersClose {
+  align-self: stretch;
+  flex: none;
+  min-width: 110px;
+  min-height: 52px;
+}
+#answers .answersRow {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  text-align: left;
+  font: inherit;
+  color: #d0d0d0;
+}
+.answersNumber {
+  flex: none;
+  width: 1.7em;
+  font-size: 0.85em;
+  line-height: 1.6em;
+  text-align: center;
+  border: 1px solid #777;
+  border-radius: 0.45em;
+}
+.answersText b {
+  font-weight: 750;
+  color: #fff;
+}
+.answersActions {
+  flex: 0.75 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+/* With nothing to choose from, saying it again fills the menu. */
+.answersActions:first-child {
+  flex: 1;
+  grid-template: 2fr 1fr / 1fr 1fr;
+}
+#answers .main {
+  grid-column: 1 / -1;
+  font-size: 1.2em;
+}
+.answersWords {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#answers .answersWords button {
+  flex: 1 1 auto;
+  min-width: 150px;
+  max-width: 100%;
+  font: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The picked target turns white, whichever way it was picked. The mouse gives
+   way while a hand is pointing. */
+#answers button.on,
+#answers:not(.pointing) button:hover,
+#answers button.on b,
+#answers:not(.pointing) button:hover b {
+  background: #fff;
+  color: #000;
+  filter: none;
+}
+#answers.pointing button:hover {
+  filter: none;
+}
+#answers button:focus-visible {
+  outline: 3px solid;
+  outline-offset: -6px;
+}
+.answersDot {
+  position: fixed;
+  z-index: 1;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fff8;
+  border: 4px solid #000;
+  box-shadow: 0 0 0 2px #fff;
+  pointer-events: none;
+}
+.answersDot.pinching {
+  scale: 0.55;
+  background: #000;
+}
+.answersStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #answers {
+    animation: answersIn 0.12s ease-out;
+  }
+  .answersDot {
+    transition: scale 0.09s ease-out;
+  }
+  @keyframes answersIn {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* The floating panel, and any other small window: the menu takes all of it. */
+@media (max-width: 600px), (max-height: 480px) {
+  #answers {
+    inset: 0;
+    width: auto;
+    height: auto;
+    gap: 6px;
+    padding: 6px;
+    border: 0;
+    border-radius: 0;
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  #answers h2,
+  .answersShown,
+  #answers button {
+    font-size: 13px;
+  }
+  .answersTop {
+    gap: 8px;
+    line-height: 1.2;
+  }
+  .answersBody,
+  .answersActions,
+  .answersWords {
+    gap: 6px;
+  }
+  #answers button {
+    padding: 4px 10px;
+    border-radius: 10px;
+  }
+  #answers .answersClose {
+    min-width: 72px;
+    min-height: 44px;
+  }
+  #answers .answersRow {
+    gap: 10px;
+  }
+  #answers .answersWords button {
+    min-width: 56px;
+  }
+  .answersDot {
+    left: -11px;
+    top: -11px;
+    width: 22px;
+    height: 22px;
+    border-width: 3px;
+  }
+}

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Lipcontext · Live captions</title>
     <link rel="stylesheet" href="/live.css" />
+    <link rel="stylesheet" href="/answers.css" />
   </head>
   <body>
     <main>
@@ -216,6 +217,11 @@
           <label
             ><input type="checkbox" id="guides" checked /> Face guides</label
           >
+          <label
+            title="Shake your head or hold a thumb down if a caption is wrong. Nod or hold a thumb up if it is right."
+            ><input type="checkbox" id="signs" checked /> Head and hand
+            controls</label
+          >
         </div>
       </div>
       <article>
@@ -259,6 +265,7 @@
       <footer>
         Video only · Processed on this device · Experimental English captions
       </footer>
+      <div id="answers" hidden></div>
       <div id="fix" role="dialog" aria-label="Fix this word" hidden>
         <div id="fixOptions"></div>
         <form>

@@ -5,6 +5,9 @@ import {
 } from "@huggingface/transformers";
 env.allowRemoteModels = false;
 env.allowLocalModels = true;
+// These files are already on disk. The Mac app gets a new port each launch, so
+// the browser cache would save another 106 MB copy of the model every time.
+env.useBrowserCache = false;
 // The scoring command loads the same model files in Node.
 const browser = typeof location !== "undefined";
 if (browser) {
